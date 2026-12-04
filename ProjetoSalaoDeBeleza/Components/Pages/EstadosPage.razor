@@ -1,0 +1,422 @@
+﻿@page "/estados"
+@rendermode InteractiveServer
+@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject EstadosService estadosService
+@inject PaisesService paisesService
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Estados</h3>
+    <button class="btn btn-primary" @onclick="AbrirModalNovo">+ Cadastrar novo</button>
+</div>
+
+@if (!string.IsNullOrEmpty(mensagemErro))
+{
+    <div class="alert alert-danger alert-dismissible">
+        @mensagemErro
+        <button type="button" class="btn-close" @onclick="LimparMensagens"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(mensagemSucesso))
+{
+    <div class="alert alert-success alert-dismissible">
+        @mensagemSucesso
+        <button type="button" class="btn-close" @onclick="LimparMensagens"></button>
+    </div>
+}
+
+<table class="table table-striped table-hover">
+    <thead class="table-dark">
+        <tr>
+            <th>Cód</th>
+            <th>Estado</th>
+            <th>UF</th>
+            <th>País</th>
+            <th>Ações</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var e in listaEstados)
+        {
+            <tr>
+                <td>@e.CodEstado</td>
+                <td>@e.Estado</td>
+                <td>@e.UF</td>
+                <td>@listaPaises.FirstOrDefault(p => p.CodPais == e.CodPais)?.Pais</td>
+                <td>
+                    <button class="btn btn-warning btn-sm" @onclick="() => AbrirModalEditar(e)">Editar</button>
+                    <button class="btn btn-danger btn-sm" @onclick="() => AbrirModalExcluir(e)">Excluir</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@if (modalAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5)">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(estadoAtual.CodEstado == 0 ? "Novo Estado" : "Editar Estado")</h5>
+                    <button type="button" class="btn-close" @onclick="FecharModal"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(mensagemErroModal))
+                    {
+                        <div class="alert alert-danger">@mensagemErroModal</div>
+                    }
+                    <div class="mb-3">
+                        <label class="form-label">Estado</label>
+                        <InputText @bind-Value="estadoAtual.Estado" class="form-control" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">UF</label>
+                        <InputText @bind-Value="estadoAtual.UF" class="form-control" maxlength="2" style="max-width: 80px;" />
+                    </div>
+                    <div class="mb-3">
+<label class="form-label">País</label>
+                        <div class="input-group">
+                            <input class="form-control" readonly value="@PaisTexto(estadoAtual.CodPais)" placeholder="Selecionar país..." />
+                            <button type="button" class="btn btn-outline-secondary" @onclick="AbrirConsultaPaises">
+                                <i class="bi bi-search"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                @if (estadoAtual.CodEstado != 0)
+                {
+                    <hr class="my-2" />
+                    <div class="row text-muted small">
+                        <div class="col-md-4">
+                            <label class="form-label">Cadastrado em</label>
+                            <input type="text" class="form-control form-control-sm"
+                                   value="@estadoAtual.DataCadastro.ToString("dd/MM/yyyy HH:mm")" disabled />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Última Alteração</label>
+                            <input type="text" class="form-control form-control-sm"
+                                   value="@(estadoAtual.DataUltimaAlteracao?.ToString("dd/MM/yyyy HH:mm") ?? "—")" disabled />
+                        </div>
+                        <div class="col-md-4">
+                            <label class="form-label">Alterado por</label>
+                            <input type="text" class="form-control form-control-sm"
+                                   value="@(estadoAtual.UsuarioUltimaAlteracao ?? "—")" disabled />
+                        </div>
+                    </div>
+                }
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="FecharModal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="Salvar">Salvar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (modalPaisesAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:1060">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-flag me-2"></i>Países</h5>
+                    <button type="button" class="btn-close" @onclick="() => modalPaisesAberto = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, país ou sigla"
+                               @bind="termoPais" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroPaisAberto = !cadastroPaisAberto; erroNovoPais = null; }">
+                            + Novo país
+                        </button>
+                    </div>
+
+                    @if (cadastroPaisAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Novo país</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erroNovoPais))
+                                {
+                                    <div class="alert alert-danger py-1">@erroNovoPais</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-md-5">
+                                        <label class="form-label">País</label>
+                                        <InputText @bind-Value="novoPais.Pais" class="form-control form-control-sm" maxlength="25" />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">Sigla</label>
+                                        <InputText @bind-Value="novoPais.Sigla" class="form-control form-control-sm" maxlength="3" placeholder="BR" />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">DDI</label>
+                                        <InputText @bind-Value="novoPais.DDI" class="form-control form-control-sm" maxlength="5" placeholder="55" />
+                                    </div>
+                                    <div class="col-4 col-md-3">
+                                        <label class="form-label">Moeda</label>
+                                        <InputText @bind-Value="novoPais.Moeda" class="form-control form-control-sm" maxlength="25" placeholder="Real" />
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="SalvarNovoPais">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>País</th>
+                                <th>Sigla</th>
+                                <th>DDI</th>
+                                <th>Moeda</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!PaisesFiltrados.Any())
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-3">Nenhum país encontrado.</td></tr>
+                            }
+                            @foreach (var p in PaisesFiltrados)
+                            {
+                                <tr class="@(estadoAtual.CodPais == p.CodPais ? "table-primary" : "")">
+                                    <td>@p.CodPais</td>
+                                    <td>@p.Pais</td>
+                                    <td>@p.Sigla</td>
+                                    <td>@p.DDI</td>
+                                    <td>@p.Moeda</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" @onclick="() => SelecionarPais(p)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (modalExcluirAberto && estadoExcluir != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5)">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Confirmar Exclusão</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="FecharModalExcluir"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-danger fw-bold">Tem certeza que deseja excluir este estado? Esta ação não pode ser desfeita.</p>
+                    <table class="table table-sm table-bordered">
+                        <tbody>
+                            <tr><th>Código</th><td>@estadoExcluir.CodEstado</td></tr>
+                            <tr><th>Estado</th><td>@estadoExcluir.Estado</td></tr>
+                            <tr><th>UF</th><td>@estadoExcluir.UF</td></tr>
+                            <tr><th>País</th><td>@listaPaises.FirstOrDefault(p => p.CodPais == estadoExcluir.CodPais)?.Pais</td></tr>
+                            
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="FecharModalExcluir">Cancelar</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmarExclusao">Excluir</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Estados> listaEstados = new();
+    private List<Paises> listaPaises = new();
+    private Estados estadoAtual = new();
+    private bool modalAberto = false;
+    private string? mensagemErro;
+    private string? mensagemSucesso;
+    private string? mensagemErroModal;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarDados();
+    }
+
+    private async Task CarregarDados()
+    {
+        listaEstados = await estadosService.GetEstadosAsync();
+        listaPaises = await paisesService.GetPaisesAsync();
+    }
+
+    private void AbrirModalNovo()
+    {
+        estadoAtual = new Estados();
+        mensagemErroModal = null;
+        modalAberto = true;
+    }
+
+    private void AbrirModalEditar(Estados e)
+    {
+        estadoAtual = new Estados
+        {
+            CodEstado = e.CodEstado,
+            Estado = e.Estado,
+            UF = e.UF,
+            CodPais = e.CodPais,
+            DataCadastro = e.DataCadastro,
+            DataUltimaAlteracao = e.DataUltimaAlteracao,
+            UsuarioUltimaAlteracao = e.UsuarioUltimaAlteracao
+        };
+        mensagemErroModal = null;
+        modalAberto = true;
+    }
+
+    private bool modalPaisesAberto;
+    private bool cadastroPaisAberto;
+    private string termoPais = string.Empty;
+    private Paises novoPais = new();
+    private string? erroNovoPais;
+
+    private IEnumerable<Paises> PaisesFiltrados
+    {
+        get
+        {
+            var ordenados = listaPaises.OrderBy(p => p.Pais);
+            if (string.IsNullOrWhiteSpace(termoPais)) return ordenados;
+
+            var termo = termoPais.Trim().ToUpper();
+            return ordenados.Where(p =>
+                p.CodPais.ToString() == termo ||
+                (p.Pais ?? "").ToUpper().Contains(termo) ||
+                (p.Sigla ?? "").ToUpper() == termo);
+        }
+    }
+
+    private string PaisTexto(int codPais)
+    {
+        var pais = listaPaises.FirstOrDefault(p => p.CodPais == codPais);
+        return pais == null ? "" : $"{pais.CodPais} - {pais.Pais}";
+    }
+
+    private void AbrirConsultaPaises()
+    {
+        termoPais = string.Empty;
+        cadastroPaisAberto = false;
+        erroNovoPais = null;
+        modalPaisesAberto = true;
+    }
+
+    private void SelecionarPais(Paises pais)
+    {
+        estadoAtual.CodPais = pais.CodPais;
+        modalPaisesAberto = false;
+    }
+
+    private async Task SalvarNovoPais()
+    {
+        erroNovoPais = null;
+        try
+        {
+            await paisesService.AddPaisAsync(novoPais);
+            listaPaises = await paisesService.GetPaisesAsync();
+            var criado = listaPaises.FirstOrDefault(p => p.CodPais == novoPais.CodPais);
+            novoPais = new Paises();
+            cadastroPaisAberto = false;
+            if (criado != null) SelecionarPais(criado);
+        }
+        catch (Exception ex)
+        {
+            erroNovoPais = ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+
+    private void FecharModal()
+    {
+        modalAberto = false;
+        modalPaisesAberto = false;
+        estadoAtual = new Estados();
+        mensagemErroModal = null;
+    }
+
+    private async Task Salvar()
+    {
+        LimparMensagens();
+
+        if (string.IsNullOrWhiteSpace(estadoAtual.Estado))
+        {
+            mensagemErroModal = "Estado é obrigatório.";
+            return;
+        }
+        if (string.IsNullOrWhiteSpace(estadoAtual.UF))
+        {
+            mensagemErroModal = "UF é obrigatória.";
+            return;
+        }
+        if (estadoAtual.CodPais == 0)
+        {
+            mensagemErroModal = "Selecione um país.";
+            return;
+        }
+
+        try
+        {
+            if (estadoAtual.CodEstado == 0)
+                await estadosService.AddEstadoAsync(estadoAtual);
+            else
+                await estadosService.UpdateEstadoAsync(estadoAtual);
+
+            mensagemSucesso = "Estado salvo com sucesso.";
+            FecharModal();
+            await CarregarDados();
+        }
+        catch (Exception ex)
+        {
+            mensagemErroModal = ex.Message;
+        }
+    }
+
+    private Estados? estadoExcluir;
+    private bool modalExcluirAberto = false;
+
+    private void AbrirModalExcluir(Estados e)
+    {
+        estadoExcluir = e;
+        modalExcluirAberto = true;
+    }
+
+    private void FecharModalExcluir()
+    {
+        modalExcluirAberto = false;
+        estadoExcluir = null;
+    }
+
+    private async Task ConfirmarExclusao()
+    {
+        if (estadoExcluir == null) return;
+        LimparMensagens();
+        try
+        {
+            await estadosService.DeleteEstadoAsync(estadoExcluir.CodEstado);
+            mensagemSucesso = "Estado excluído com sucesso.";
+            FecharModalExcluir();
+            await CarregarDados();
+        }
+        catch (Exception ex)
+        {
+            mensagemErro = ex.Message;
+            FecharModalExcluir();
+        }
+    }
+
+    private void LimparMensagens()
+    {
+        mensagemErro = null;
+        mensagemSucesso = null;
+    }
+}

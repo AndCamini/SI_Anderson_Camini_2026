@@ -1,0 +1,1899 @@
+﻿@page "/compras"
+@rendermode InteractiveServer
+@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject ComprasService comprasService
+@inject FornecedoresService fornecedoresService
+@inject TransportadoresService transportadoresService
+@inject ProdutosService produtosService
+@inject CategoriasService categoriasService
+@inject CondicaoPagamentoService condicaoPagamentoService
+@inject FormasPagamentoService formasPagamentoService
+@inject CidadesService cidadesService
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h3 class="mb-0">Compras</h3>
+    <button class="btn btn-primary" @onclick="AbrirModalNovo">
+        <i class="bi bi-plus-lg me-1"></i> Nova compra
+    </button>
+</div>
+
+@if (!string.IsNullOrEmpty(mensagemErro))
+{
+    <div class="alert alert-danger alert-dismissible">
+        @mensagemErro
+        <button type="button" class="btn-close" @onclick="LimparMensagens"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(mensagemSucesso))
+{
+    <div class="alert alert-success alert-dismissible">
+        @mensagemSucesso
+        <button type="button" class="btn-close" @onclick="LimparMensagens"></button>
+    </div>
+}
+
+@* ===================== LISTAGEM ===================== *@
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-dark">
+                <tr>
+                    <th>Nota</th>
+                    <th>Fornecedor</th>
+                    <th>Emissão</th>
+                    <th>Chegada</th>
+                    <th>Transportadora</th>
+                    <th class="text-end">Total</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (!listaCompras.Any())
+                {
+                    <tr><td colspan="7" class="text-center text-muted py-4">Nenhuma compra cadastrada.</td></tr>
+                }
+                @foreach (var c in listaCompras)
+                {
+                    <tr>
+                        <td><span class="badge bg-secondary">@c.Modelo / @c.Serie / @c.NumeroNota</span></td>
+                        <td>@c.CodFornecedor - @c.oFornecedor?.RazaoSocial</td>
+                        <td>@c.DataEmissao.ToString("dd/MM/yyyy")</td>
+                        <td>@c.DataChegada.ToString("dd/MM/yyyy")</td>
+                        <td>@(c.oTransportador?.Nome ?? "—")</td>
+                        <td class="text-end fw-semibold">@ComprasCalculos.TotalNota(c).ToString("C2")</td>
+                        <td class="text-nowrap">
+                            <button class="btn btn-secondary btn-sm" @onclick="() => compraVisualizar = c">
+                                <i class="bi bi-eye me-1"></i>Visualizar
+                            </button>
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+
+@* ===================== MODAL NOVA COMPRA ===================== *@
+@if (modalFormAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.6)">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-primary text-white">
+                    <h5 class="modal-title"><i class="bi bi-cart-plus me-2"></i>Nova nota de entrada</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="FecharModalForm"></button>
+                </div>
+                <div class="modal-body bg-light">
+
+                    @if (!string.IsNullOrEmpty(mensagemErroModal))
+                    {
+                        <div class="alert alert-danger">@mensagemErroModal</div>
+                    }
+
+                    @* ---------- DADOS DA NOTA ---------- *@
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-header bg-white fw-semibold">Dados da nota</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-4 col-md-1">
+                                    <label class="form-label">Modelo</label>
+                                    <input type="number" class="form-control text-end" @bind="compraAtual.Modelo"
+                                           disabled="@dadosNotaConfirmados" />
+                                </div>
+                                <div class="col-4 col-md-1">
+                                    <label class="form-label">Série</label>
+                                    <input type="number" class="form-control text-end" @bind="compraAtual.Serie"
+                                           disabled="@dadosNotaConfirmados" />
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label">Número</label>
+                                    <input class="form-control text-end" inputmode="numeric" maxlength="9"
+                                           @bind="NumeroNotaTexto" @bind:event="oninput" disabled="@dadosNotaConfirmados" />
+                                </div>
+                                <div class="col-12 col-md-8">
+                                    <label class="form-label">Fornecedor</label>
+                                    <div class="input-group">
+                                        <input class="form-control" readonly
+                                               value="@(fornecedorSelecionado == null ? "" : $"{fornecedorSelecionado.CodFornecedor} - {fornecedorSelecionado.RazaoSocial} - {FormatarCnpj(fornecedorSelecionado.CNPJ)}")"
+                                               placeholder="Nenhum selecionado" />
+                                        <button type="button" class="btn btn-outline-secondary"
+                                                @onclick="AbrirConsultaFornecedores" disabled="@dadosNotaConfirmados">
+                                            <i class="bi bi-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label">Data de emissão</label>
+                                    <InputDate @bind-Value="compraAtual.DataEmissao" @bind-Value:after="AjustarDataChegada" class="form-control"
+                                               max="@DateTime.Today.ToString("yyyy-MM-dd")" disabled="@dadosNotaConfirmados" />
+                                </div>
+                                <div class="col-6 col-md-2">
+                                    <label class="form-label">Data de chegada</label>
+                                    <InputDate @bind-Value="compraAtual.DataChegada" class="form-control"
+                                               min="@compraAtual.DataEmissao.ToString("yyyy-MM-dd")"
+                                               max="@DateTime.Today.ToString("yyyy-MM-dd")" disabled="@dadosNotaConfirmados" />
+                                </div>
+                                <div class="col-12 col-md-8 d-flex align-items-end justify-content-end">
+                                    @if (!dadosNotaConfirmados)
+                                    {
+                                        <button type="button" class="btn btn-primary" @onclick="ConfirmarDadosNota">
+                                            <i class="bi bi-arrow-right-circle me-1"></i>Confirmar dados da nota
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <span class="text-success small">
+                                            <i class="bi bi-lock-fill me-1"></i>Dados da nota confirmados
+                                        </span>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <fieldset disabled="@(!dadosNotaConfirmados)" class="@(dadosNotaConfirmados ? "" : "opacity-50")">
+
+                    @* ---------- PRODUTOS ---------- *@
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                            <span class="fw-semibold">Produtos</span>
+                            <button type="button" class="btn btn-sm btn-primary" @onclick="AbrirConsultaProdutos"
+                                    disabled="@parcelasGeradas">
+                                <i class="bi bi-search me-1"></i>Adicionar produto
+                            </button>
+                        </div>
+                        @if (parcelasGeradas)
+                        {
+                            <div class="alert alert-warning rounded-0 mb-0 py-1 small">
+                                Parcelas geradas. Para alterar produtos ou custos, clique em "Refazer parcelas".
+                            </div>
+                        }
+                        <div class="card-body p-0">
+                            @if (!compraAtual.Itens.Any())
+                            {
+                                <div class="text-center text-muted py-4">Nenhum produto adicionado.</div>
+                            }
+                            else
+                            {
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th style="min-width:220px">Produto</th>
+                                                <th>Und.</th>
+                                                <th class="text-end" style="width:80px">Qtd.</th>
+                                                <th class="text-end" style="width:130px">Val. unitário</th>
+                                                <th class="text-end" style="width:90px">Desc. unit. %</th>
+                                                <th class="text-end" style="width:120px">Desc. unit. R$</th>
+                                                <th class="text-end">Val. líquido</th>
+                                                <th class="text-end">Desc. total</th>
+                                                <th class="text-end">Total item</th>
+                                                <th class="text-end">Custo (frete)</th>
+                                                <th class="text-end">Custo unitário</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var item in compraAtual.Itens)
+                                            {
+                                                <tr>
+                                                    <td>
+                                                        <span class="text-muted small">@item.CodProduto -</span>
+                                                        @item.oProduto?.Produto
+                                                    </td>
+                                                    <td>@item.oProduto?.UnidadeMedida</td>
+                                                    <td>
+                                                        <input type="number" min="1" class="form-control form-control-sm text-end"
+                                                               @bind="item.Quantidade" @bind:after="() => AlterouItem(item)"
+                                                               disabled="@parcelasGeradas" />
+                                                    </td>
+                                                    <td>
+                                                        <input type="number" step="0.000001" class="form-control form-control-sm text-end"
+                                                               @bind="item.PrecoUnitario" @bind:after="() => AlterouItem(item)"
+                                                               disabled="@parcelasGeradas" />
+                                                    </td>
+                                                    <td>
+                                                        <input type="number" step="0.0001" class="form-control form-control-sm text-end"
+                                                               @bind="item.DescontoPercentual" @bind:after="() => AlterouDescontoPercentual(item)"
+                                                               disabled="@parcelasGeradas" />
+                                                    </td>
+                                                    <td>
+                                                        <input type="number" step="0.000001" min="0" class="form-control form-control-sm text-end"
+                                                               @bind="item.DescontoUnitario" @bind:after="() => AlterouDescontoValor(item)"
+                                                               disabled="@parcelasGeradas" />
+                                                    </td>
+                                                    <td class="text-end">@item.PrecoLiquido.ToString("N6")</td>
+                                                    <td class="text-end">@item.DescontoTotal.ToString("N2")</td>
+                                                    <td class="text-end fw-semibold">@item.Total.ToString("N2")</td>
+                                                    <td class="text-end">@item.CustoRateado.ToString("N6")</td>
+                                                    <td class="text-end fw-semibold">@item.CustoUnitario.ToString("N6")</td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-link text-danger p-0"
+                                                                disabled="@parcelasGeradas"
+                                                                @onclick="() => RemoverItem(item)">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            }
+                        </div>
+                        @if (compraAtual.Itens.Any())
+                        {
+                            <div class="card-footer bg-white text-end">
+                                <span class="text-muted">Total dos produtos:</span>
+                                <strong class="ms-2">@TotalProdutos.ToString("C2")</strong>
+                            </div>
+                        }
+                    </div>
+
+                    @* ---------- FRETE E TRANSPORTADORA ---------- *@
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-header bg-white fw-semibold">Frete e transportadora</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-12 col-md-6">
+                                    <label class="form-label">Transportadora</label>
+                                    <div class="input-group">
+                                        <input class="form-control" readonly
+                                               value="@(transportadorSelecionado == null ? "" : $"{transportadorSelecionado.CodTransportador} - {transportadorSelecionado.Nome}")"
+                                               placeholder="Sem transportadora" />
+                                        @if (transportadorSelecionado != null)
+                                        {
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="LimparTransportador">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        }
+                                        <button type="button" class="btn btn-outline-secondary" @onclick="AbrirConsultaTransportadores">
+                                            <i class="bi bi-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label">Frete</label>
+                                    <input type="number" step="0.01" class="form-control text-end"
+                                           @bind="compraAtual.Frete" @bind:after="Recalcular" disabled="@parcelasGeradas" />
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label">Seguro</label>
+                                    <input type="number" step="0.01" class="form-control text-end"
+                                           @bind="compraAtual.Seguro" @bind:after="Recalcular" disabled="@parcelasGeradas" />
+                                </div>
+                                <div class="col-4 col-md-2">
+                                    <label class="form-label">Outras despesas</label>
+                                    <input type="number" step="0.01" class="form-control text-end"
+                                           @bind="compraAtual.OutrasDespesas" @bind:after="Recalcular" disabled="@parcelasGeradas" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* ---------- FECHAMENTO ---------- *@
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-header bg-white fw-semibold">Fechamento</div>
+                        <div class="card-body">
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label text-muted">Total bruto dos produtos</label>
+                                    <input class="form-control text-end" value="@TotalBrutoProdutos.ToString("N2")" readonly />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-muted">(−) Descontos</label>
+                                    <input class="form-control text-end" value="@TotalDescontos.ToString("N2")" readonly />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label text-muted">(=) Total dos produtos</label>
+                                    <input class="form-control text-end" value="@TotalProdutos.ToString("N2")" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label text-muted">(+) Frete + seguro + outras despesas</label>
+                                    <input class="form-control text-end" value="@TotalCustos.ToString("N2")" readonly />
+                                </div>
+                                <div class="col-md-6">
+                                    <label class="form-label fw-semibold">Total da nota</label>
+                                    <input class="form-control text-end fw-bold bg-success text-white" value="@TotalNota.ToString("N2")" readonly />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* ---------- CONDIÇÃO DE PAGAMENTO ---------- *@
+                    <div class="card border-0 shadow-sm mb-3">
+                        <div class="card-header bg-white fw-semibold">Condição de pagamento</div>
+                        <div class="card-body">
+                            <div class="row g-3 align-items-end mb-3">
+                                <div class="col-md-5">
+                                    <label class="form-label">Condição de pagamento</label>
+                                    <div class="input-group">
+                                        <input class="form-control" readonly
+                                               value="@(condicaoSelecionada == null ? "" : $"{condicaoSelecionada.CodCondicao} - {condicaoSelecionada.Descricao}")"
+                                               placeholder="Nenhuma selecionada" />
+                                        <button type="button" class="btn btn-outline-secondary"
+                                                @onclick="AbrirConsultaCondicoes" disabled="@parcelasGeradas">
+                                            <i class="bi bi-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Forma de pagamento</label>
+                                    <div class="input-group">
+                                        <input class="form-control" readonly
+                                               value="@(formaSelecionada == null ? "" : $"{formaSelecionada.CodFormaPagamento} - {formaSelecionada.FormaPagamento}")"
+                                               placeholder="Nenhuma selecionada" />
+                                        <button type="button" class="btn btn-outline-secondary" @onclick="AbrirConsultaFormas">
+                                            <i class="bi bi-search"></i>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="col-md-3 text-end">
+                                    @if (!parcelasGeradas)
+                                    {
+                                        <button type="button" class="btn btn-primary w-100" @onclick="GerarParcelas">
+                                            <i class="bi bi-calculator me-1"></i>Gerar parcelas
+                                        </button>
+                                    }
+                                    else
+                                    {
+                                        <button type="button" class="btn btn-outline-warning w-100" @onclick="RefazerParcelas">
+                                            <i class="bi bi-arrow-counterclockwise me-1"></i>Refazer parcelas
+                                        </button>
+                                    }
+                                </div>
+                            </div>
+
+                            @if (compraAtual.Parcelas.Any())
+                            {
+                                <table class="table table-sm mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width:120px">Parcela</th>
+                                            <th style="width:180px">Data de vencimento</th>
+                                            <th class="text-end">Valor da parcela</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var p in compraAtual.Parcelas)
+                                        {
+                                            <tr>
+                                                <td>@p.Numero / @compraAtual.Parcelas.Count</td>
+                                                <td>@p.Vencimento.ToString("dd/MM/yyyy")</td>
+                                                <td class="text-end">@p.Valor.ToString("C2")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            }
+                            else
+                            {
+                                <div class="text-muted small">Selecione a condição e clique em "Gerar parcelas".</div>
+                            }
+                        </div>
+                    </div>
+
+                    @* ---------- OBSERVAÇÕES ---------- *@
+                    <div class="card border-0 shadow-sm">
+                        <div class="card-body">
+                            <label class="form-label">Observações</label>
+                            <InputTextArea @bind-Value="compraAtual.Observacoes" class="form-control" rows="2"
+                                           placeholder="Anotações sobre a compra" />
+                        </div>
+                    </div>
+
+                    </fieldset>
+                </div>
+                <div class="modal-footer bg-white">
+                    <button type="button" class="btn btn-outline-secondary" @onclick="FecharModalForm">Cancelar</button>
+                    <button type="button" class="btn btn-primary" @onclick="Salvar" disabled="@(!dadosNotaConfirmados)">
+                        <i class="bi bi-check-lg me-1"></i>Salvar compra
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ===================== POPUP CONSULTA DE PRODUTOS ===================== *@
+@if (modalProdutosAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:1060">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-search me-2"></i>Consulta de produtos</h5>
+                    <button type="button" class="btn-close" @onclick="FecharConsultaProdutos"></button>
+                </div>
+                <div class="modal-body">
+                    @if (!string.IsNullOrEmpty(erroProdutos))
+                    {
+                        <div class="alert alert-danger py-1">@erroProdutos</div>
+                    }
+
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, referência, código de barras ou nome"
+                               @bind="termoProduto" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroProdutoAberto = !cadastroProdutoAberto; erroProdutos = null; }">
+                            + Novo produto
+                        </button>
+                    </div>
+
+                    @if (cadastroProdutoAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Novo produto</div>
+                            <div class="card-body">
+                                <div class="row g-2">
+                                    <div class="col-md-5">
+                                        <label class="form-label">Nome</label>
+                                        <InputText @bind-Value="novoProduto.Produto" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Referência</label>
+                                        <InputText @bind-Value="novoProduto.Referencia" class="form-control form-control-sm" maxlength="30" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label">Código de barras</label>
+                                        <InputText @bind-Value="novoProduto.CodigoBarras" class="form-control form-control-sm" maxlength="14" />
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label">Categoria</label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly placeholder="Selecionar categoria..."
+                                                   value="@(listaCategorias.FirstOrDefault(c => c.CodCategoria == novoProduto.CodCategoria) is { } cn ? $"{cn.CodCategoria} - {cn.Categoria}" : "")" />
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => modalCategoriaProdutoAberto = true">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2">
+                                        <label class="form-label">Unidade</label>
+                                        <InputText @bind-Value="novoProduto.UnidadeMedida" class="form-control form-control-sm" maxlength="10" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <label class="form-label">Preço de venda</label>
+                                        <input type="number" step="0.01" class="form-control form-control-sm text-end"
+                                               @bind="novoProduto.PrecoVenda" />
+                                    </div>
+                                    <div class="col-md-2 d-flex align-items-end">
+                                        <button type="button" class="btn btn-primary btn-sm w-100" @onclick="SalvarNovoProduto">Salvar</button>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Descrição</label>
+                                        <InputTextArea @bind-Value="novoProduto.Descricao" class="form-control form-control-sm" rows="2" maxlength="500" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="row g-3">
+                        <div class="@(produtoDetalhe == null ? "col-12" : "col-lg-8")">
+                            <table class="table table-sm table-hover align-middle">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>Cód.</th>
+                                        <th>Referência</th>
+                                        <th>Cód. barras</th>
+                                        <th>Produto</th>
+                                        <th>Categoria</th>
+                                        <th>Und.</th>
+                                        <th class="text-end">Estoque</th>
+                                        <th class="text-end">Custo</th>
+                                        <th class="text-end">Valor médio</th>
+                                        <th class="text-end">Venda</th>
+                                        <th>Ativo</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @if (!ProdutosFiltrados.Any())
+                                    {
+                                        <tr><td colspan="11" class="text-center text-muted py-3">Nenhum produto encontrado.</td></tr>
+                                    }
+                                    @foreach (var p in ProdutosFiltrados)
+                                    {
+                                        <tr style="cursor:pointer" class="@(produtoDetalhe?.CodProduto == p.CodProduto ? "table-primary" : "") @(p.Ativo ? "" : "text-muted")"
+                                            @onclick="() => produtoDetalhe = p"
+                                            @ondblclick="() => AdicionarProduto(p)">
+                                            <td>@p.CodProduto</td>
+                                            <td>@p.Referencia</td>
+                                            <td>@p.CodigoBarras</td>
+                                            <td>@p.Produto</td>
+                                            <td>@p.oCategoria?.Categoria</td>
+                                            <td>@p.UnidadeMedida</td>
+                                            <td class="text-end">@p.Estoque</td>
+                                            <td class="text-end">@p.PrecoCusto.ToString("N4")</td>
+                                            <td class="text-end">@p.ValorMedio.ToString("N4")</td>
+                                            <td class="text-end">@p.PrecoVenda.ToString("C2")</td>
+                                            <td>@(p.Ativo ? "Sim" : "Não")</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                            <div class="small text-muted">Clique para ver os detalhes. Dois cliques adicionam à nota. Produtos inativos não podem ser adicionados.</div>
+                        </div>
+
+                        @if (produtoDetalhe != null)
+                        {
+                            <div class="col-lg-4">
+                                <div class="card border-0 bg-light">
+                                    <div class="card-body">
+                                        <h6 class="mb-3">@produtoDetalhe.CodProduto - @produtoDetalhe.Produto</h6>
+                                        <dl class="row small mb-3">
+                                            <dt class="col-5">Referência</dt>
+                                            <dd class="col-7">@(produtoDetalhe.Referencia ?? "—")</dd>
+                                            <dt class="col-5">Cód. barras</dt>
+                                            <dd class="col-7">@(produtoDetalhe.CodigoBarras ?? "—")</dd>
+                                            <dt class="col-5">Categoria</dt>
+                                            <dd class="col-7">@produtoDetalhe.oCategoria?.Categoria</dd>
+                                            <dt class="col-5">Unidade</dt>
+                                            <dd class="col-7">@produtoDetalhe.UnidadeMedida</dd>
+                                            <dt class="col-5">Estoque</dt>
+                                            <dd class="col-7">@produtoDetalhe.Estoque</dd>
+                                            <dt class="col-5">Custo atual</dt>
+                                            <dd class="col-7 text-end">@produtoDetalhe.PrecoCusto.ToString("N6")</dd>
+                                            <dt class="col-5">Valor médio</dt>
+                                            <dd class="col-7 text-end">@produtoDetalhe.ValorMedio.ToString("N6")</dd>
+                                            <dt class="col-5">Preço venda</dt>
+                                            <dd class="col-7 text-end">@produtoDetalhe.PrecoVenda.ToString("C2")</dd>
+                                            <dt class="col-5">Descrição</dt>
+                                            <dd class="col-7">@(produtoDetalhe.Descricao ?? "—")</dd>
+                                        </dl>
+                                        <button type="button" class="btn btn-primary w-100" disabled="@(!produtoDetalhe.Ativo)" @onclick="() => AdicionarProduto(produtoDetalhe)">
+                                            Adicionar à nota
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* ===================== POPUP CONSULTA DE CONDIÇÕES ===================== *@
+@if (modalCondicoesAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:1060">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-credit-card me-2"></i>Condições de pagamento</h5>
+                    <button type="button" class="btn-close" @onclick="() => modalCondicoesAberto = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex justify-content-end mb-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                @onclick="() => { cadastroCondicaoAberto = !cadastroCondicaoAberto; erroNovaCondicao = null; }">
+                            + Nova condição
+                        </button>
+                    </div>
+
+                    @if (cadastroCondicaoAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Nova condição de pagamento</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erroNovaCondicao))
+                                {
+                                    <div class="alert alert-danger py-1">@erroNovaCondicao</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Descrição</label>
+                                        <InputText @bind-Value="novaCondicao.Descricao" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Forma de pagamento padrão</label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly placeholder="Selecionar forma..."
+                                                   value="@(listaFormas.FirstOrDefault(f => f.CodFormaPagamento == novaCondicao.CodFormaPagamento) is { } fn ? $"{fn.CodFormaPagamento} - {fn.FormaPagamento}" : "")" />
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="AbrirConsultaFormasNovaCondicao">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-6 col-md">
+                                        <label class="form-label">Nº parcelas</label>
+                                        <input type="number" class="form-control form-control-sm text-end" @bind="novaCondicao.NumeroParcelas" />
+                                    </div>
+                                    <div class="col-6 col-md">
+                                        <label class="form-label">1ª parcela (dias)</label>
+                                        <input type="number" class="form-control form-control-sm text-end" @bind="novaCondicao.PrimeiraParcela" />
+                                    </div>
+                                    <div class="col-4 col-md">
+                                        <label class="form-label">Juros %</label>
+                                        <input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="novaCondicao.Juros" />
+                                    </div>
+                                    <div class="col-4 col-md">
+                                        <label class="form-label">Multa %</label>
+                                        <input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="novaCondicao.Multa" />
+                                    </div>
+                                    <div class="col-4 col-md">
+                                        <label class="form-label">Desconto %</label>
+                                        <input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="novaCondicao.Desconto" />
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
+                                    <span class="fw-semibold small">Parcelas</span>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="AdicionarParcelaNovaCondicao">
+                                        + Adicionar parcela
+                                    </button>
+                                </div>
+                                @if (novaCondicao.Parcelas.Any())
+                                {
+                                    var totalPct = novaCondicao.Parcelas.Sum(p => p.Percentual);
+                                    <table class="table table-sm mb-1">
+                                        <thead class="table-light">
+                                            <tr><th>Nº</th><th class="text-end">Dias</th><th class="text-end">%</th><th></th></tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var p in novaCondicao.Parcelas)
+                                            {
+                                                <tr>
+                                                    <td>@p.Numero</td>
+                                                    <td><input type="number" class="form-control form-control-sm text-end" @bind="p.Dias" /></td>
+                                                    <td><input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="p.Percentual" /></td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-link text-danger p-0"
+                                                                @onclick="() => RemoverParcelaNovaCondicao(p)">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                    <div class="text-end small @(totalPct == 100 ? "text-success" : "text-danger")">
+                                        Total: @totalPct.ToString("N2")%
+                                    </div>
+                                }
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="SalvarNovaCondicao">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Descrição</th>
+                                <th>Forma padrão</th>
+                                <th class="text-end">Parcelas</th>
+                                <th>Prazos (dias)</th>
+                                <th class="text-end">Juros %</th>
+                                <th class="text-end">Multa %</th>
+                                <th class="text-end">Desc. %</th>
+                                <th>Ativo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var c in listaCondicoes)
+                            {
+                                <tr class="@(compraAtual.CodCondicaoPagamento == c.CodCondicao ? "table-primary" : "") @(c.Ativo ? "" : "text-muted")">
+                                    <td>@c.CodCondicao</td>
+                                    <td>@c.Descricao</td>
+                                    <td>@c.oFormaPagamento?.FormaPagamento</td>
+                                    <td class="text-end">@c.NumeroParcelas</td>
+                                    <td>@string.Join(" / ", c.Parcelas.OrderBy(p => p.Numero).Select(p => p.Dias))</td>
+                                    <td class="text-end">@c.Juros.ToString("N2")</td>
+                                    <td class="text-end">@c.Multa.ToString("N2")</td>
+                                    <td class="text-end">@c.Desconto.ToString("N2")</td>
+                                    <td>@(c.Ativo ? "Sim" : "Não")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@(!c.Ativo)" @onclick="() => SelecionarCondicao(c)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (modalFornecedoresAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:1060">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-building me-2"></i>Fornecedores</h5>
+                    <button type="button" class="btn-close" @onclick="() => modalFornecedoresAberto = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, razão social ou CNPJ"
+                               @bind="termoFornecedor" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroFornecedorAberto = !cadastroFornecedorAberto; erroNovoFornecedor = null; }">
+                            + Novo fornecedor
+                        </button>
+                    </div>
+
+                    @if (cadastroFornecedorAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Novo fornecedor</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erroNovoFornecedor))
+                                {
+                                    <div class="alert alert-danger py-1">@erroNovoFornecedor</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox @bind-Value="novoFornecedor.Ativo" class="form-check-input" role="switch" id="ativoNovoFornecedor" />
+                                            <label class="form-check-label @(novoFornecedor.Ativo ? "text-success" : "text-muted")" for="ativoNovoFornecedor">@(novoFornecedor.Ativo ? "Ativo" : "Inativo")</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Razão social <span class="text-danger">*</span></label>
+                                        <InputText @bind-Value="novoFornecedor.RazaoSocial" class="form-control form-control-sm" placeholder="Digite a razão social" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Nome fantasia</label>
+                                        <InputText @bind-Value="novoFornecedor.NomeFantasia" class="form-control form-control-sm" placeholder="Nome fantasia" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">CNPJ <span class="text-danger">*</span></label>
+                                        <InputText @bind-Value="novoFornecedor.CNPJ" class="form-control form-control-sm" maxlength="14" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Inscrição estadual</label>
+                                        <InputText @bind-Value="novoFornecedor.InscricaoEstadual" class="form-control form-control-sm" maxlength="20" placeholder="Número da I.E." />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">CEP</label>
+                                        <InputText @bind-Value="novoFornecedor.CEP" class="form-control form-control-sm" maxlength="8" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-8 col-md-8">
+                                        <label class="form-label">Logradouro</label>
+                                        <InputText @bind-Value="novoFornecedor.Rua" class="form-control form-control-sm" placeholder="Rua, avenida, alameda..." />
+                                    </div>
+                                    <div class="col-12 col-md-2">
+                                        <label class="form-label">Número</label>
+                                        <InputText @bind-Value="novoFornecedor.Numero" class="form-control form-control-sm" maxlength="10" placeholder="Nº" />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Bairro</label>
+                                        <InputText @bind-Value="novoFornecedor.Bairro" class="form-control form-control-sm" placeholder="Bairro" />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Complemento</label>
+                                        <InputText @bind-Value="novoFornecedor.Complemento" class="form-control form-control-sm" placeholder="Apto, bloco, sala..." />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Cidade <span class="text-danger">*</span></label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly value="@CidadeTexto(novoFornecedor.CodCidade)" placeholder="Selecionar cidade..." />
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => modalCidadeFornecedorAberto = true">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Condição de pagamento padrão</label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly placeholder="Selecionar condição..."
+                                                   value="@(listaCondicoes.FirstOrDefault(c => c.CodCondicao == novoFornecedor.CodCondicaoPagamento) is { } cf ? $"{cf.CodCondicao} - {cf.Descricao}" : "")" />
+                                            @if (novoFornecedor.CodCondicaoPagamento != null)
+                                            {
+                                                <button type="button" class="btn btn-outline-secondary" @onclick="() => novoFornecedor.CodCondicaoPagamento = null">
+                                                    <i class="bi bi-x-lg"></i>
+                                                </button>
+                                            }
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => modalCondicaoFornecedorAberto = true">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="w-100 mt-0"></div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">E-mail</label>
+                                        <InputText @bind-Value="novoFornecedor.Email" class="form-control form-control-sm" placeholder="email@exemplo.com" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Telefone</label>
+                                        <InputText @bind-Value="novoFornecedor.Telefone" class="form-control form-control-sm" maxlength="15" placeholder="(00) 00000-0000" />
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="SalvarNovoFornecedor">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Razão social</th>
+                                <th>Nome fantasia</th>
+                                <th>CNPJ</th>
+                                <th>E-mail</th>
+                                <th>Telefone</th>
+                                <th>Cidade</th>
+                                <th>Ativo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!FornecedoresFiltrados.Any())
+                            {
+                                <tr><td colspan="9" class="text-center text-muted py-3">Nenhum fornecedor encontrado.</td></tr>
+                            }
+                            @foreach (var f in FornecedoresFiltrados)
+                            {
+                                <tr class="@(compraAtual.CodFornecedor == f.CodFornecedor ? "table-primary" : "") @(f.Ativo ? "" : "text-muted")">
+                                    <td>@f.CodFornecedor</td>
+                                    <td>@f.RazaoSocial</td>
+                                    <td>@f.NomeFantasia</td>
+                                    <td>@FormatarCnpj(f.CNPJ)</td>
+                                    <td>@f.Email</td>
+                                    <td>@f.Telefone</td>
+                                    <td>@f.oCidade?.Cidade</td>
+                                    <td>@(f.Ativo ? "Sim" : "Não")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@(!f.Ativo)" @onclick="() => SelecionarFornecedor(f)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (modalTransportadoresAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:1060">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-truck me-2"></i>Transportadoras</h5>
+                    <button type="button" class="btn-close" @onclick="() => modalTransportadoresAberto = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, nome, CPF ou CNPJ"
+                               @bind="termoTransportador" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroTransportadorAberto = !cadastroTransportadorAberto; erroNovoTransportador = null; }">
+                            + Nova transportadora
+                        </button>
+                    </div>
+
+                    @if (cadastroTransportadorAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Nova transportadora</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erroNovoTransportador))
+                                {
+                                    <div class="alert alert-danger py-1">@erroNovoTransportador</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox @bind-Value="novoTransportador.Ativo" class="form-check-input" role="switch" id="ativoNovoTransportador" />
+                                            <label class="form-check-label @(novoTransportador.Ativo ? "text-success" : "text-muted")" for="ativoNovoTransportador">@(novoTransportador.Ativo ? "Ativo" : "Inativo")</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Transportadora <span class="text-danger">*</span></label>
+                                        <InputText @bind-Value="novoTransportador.Nome" class="form-control form-control-sm" placeholder="Digite o nome ou razão social" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">CPF <small class="text-muted">(pessoa física)</small></label>
+                                        <InputText @bind-Value="novoTransportador.CPF" class="form-control form-control-sm" maxlength="11" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">CNPJ <small class="text-muted">(pessoa jurídica)</small></label>
+                                        <InputText @bind-Value="novoTransportador.CNPJ" class="form-control form-control-sm" maxlength="14" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">CEP</label>
+                                        <InputText @bind-Value="novoTransportador.CEP" class="form-control form-control-sm" maxlength="8" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-8 col-md-8">
+                                        <label class="form-label">Logradouro</label>
+                                        <InputText @bind-Value="novoTransportador.Rua" class="form-control form-control-sm" placeholder="Rua, avenida, alameda..." />
+                                    </div>
+                                    <div class="col-12 col-md-2">
+                                        <label class="form-label">Número</label>
+                                        <InputText @bind-Value="novoTransportador.Numero" class="form-control form-control-sm" maxlength="10" placeholder="Nº" />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Bairro</label>
+                                        <InputText @bind-Value="novoTransportador.Bairro" class="form-control form-control-sm" placeholder="Bairro" />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Complemento</label>
+                                        <InputText @bind-Value="novoTransportador.Complemento" class="form-control form-control-sm" placeholder="Apto, bloco, sala..." />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Cidade <span class="text-danger">*</span></label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly value="@CidadeTexto(novoTransportador.CodCidade)" placeholder="Selecionar cidade..." />
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => modalCidadeTransportadorAberto = true">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">E-mail</label>
+                                        <InputText @bind-Value="novoTransportador.Email" class="form-control form-control-sm" placeholder="email@exemplo.com" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Telefone</label>
+                                        <InputText @bind-Value="novoTransportador.Telefone" class="form-control form-control-sm" maxlength="15" placeholder="(00) 00000-0000" />
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="SalvarNovoTransportador">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Nome</th>
+                                <th>CPF</th>
+                                <th>CNPJ</th>
+                                <th>E-mail</th>
+                                <th>Telefone</th>
+                                <th>Cidade</th>
+                                <th>Ativo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!TransportadoresFiltrados.Any())
+                            {
+                                <tr><td colspan="9" class="text-center text-muted py-3">Nenhuma transportadora encontrada.</td></tr>
+                            }
+                            @foreach (var t in TransportadoresFiltrados)
+                            {
+                                <tr class="@(compraAtual.CodTransportador == t.CodTransportador ? "table-primary" : "") @(t.Ativo ? "" : "text-muted")">
+                                    <td>@t.CodTransportador</td>
+                                    <td>@t.Nome</td>
+                                    <td>@t.CPF</td>
+                                    <td>@FormatarCnpj(t.CNPJ)</td>
+                                    <td>@t.Email</td>
+                                    <td>@t.Telefone</td>
+                                    <td>@t.oCidade?.Cidade</td>
+                                    <td>@(t.Ativo ? "Sim" : "Não")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@(!t.Ativo)" @onclick="() => SelecionarTransportador(t)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (modalFormasAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:1060">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-wallet2 me-2"></i>Formas de pagamento</h5>
+                    <button type="button" class="btn-close" @onclick="() => modalFormasAberto = false"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex justify-content-end mb-2">
+                        <button type="button" class="btn btn-outline-secondary btn-sm"
+                                @onclick="() => { cadastroFormaAberto = !cadastroFormaAberto; erroNovaForma = null; }">
+                            + Nova forma
+                        </button>
+                    </div>
+
+                    @if (cadastroFormaAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Nova forma de pagamento</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erroNovaForma))
+                                {
+                                    <div class="alert alert-danger py-1">@erroNovaForma</div>
+                                }
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-8">
+                                        <label class="form-label">Descrição</label>
+                                        <InputText @bind-Value="novaForma.FormaPagamento" class="form-control form-control-sm" />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <button type="button" class="btn btn-primary btn-sm w-100" @onclick="SalvarNovaForma">Salvar</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Descrição</th>
+                                <th>Ativo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var fp in listaFormas)
+                            {
+                                <tr class="@(compraAtual.CodFormaPagamento == fp.CodFormaPagamento ? "table-primary" : "") @(fp.Ativo ? "" : "text-muted")">
+                                    <td>@fp.CodFormaPagamento</td>
+                                    <td>@fp.FormaPagamento</td>
+                                    <td>@(fp.Ativo ? "Sim" : "Não")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@(!fp.Ativo)" @onclick="() => SelecionarForma(fp)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (compraVisualizar != null)
+{
+    var v = compraVisualizar;
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.6)">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header bg-dark text-white">
+                    <h5 class="modal-title">
+                        <i class="bi bi-receipt me-2"></i>Nota de entrada @v.Modelo / @v.Serie / @v.NumeroNota
+                        <span class="badge bg-secondary ms-2 fw-normal">Somente leitura</span>
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="FecharVisualizacao"></button>
+                </div>
+                <div class="modal-body bg-light">
+                    <fieldset disabled>
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-header bg-white fw-semibold">Dados da nota</div>
+                            <div class="card-body">
+                                <div class="row g-3">
+                                    <div class="col-4 col-md-1">
+                                        <label class="form-label">Modelo</label>
+                                        <input class="form-control text-end" value="@v.Modelo" readonly />
+                                    </div>
+                                    <div class="col-4 col-md-1">
+                                        <label class="form-label">Série</label>
+                                        <input class="form-control text-end" value="@v.Serie" readonly />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">Número</label>
+                                        <input class="form-control text-end" value="@v.NumeroNota" readonly />
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label">Data de emissão</label>
+                                        <input class="form-control" value="@v.DataEmissao.ToString("dd/MM/yyyy")" readonly />
+                                    </div>
+                                    <div class="col-6 col-md-2">
+                                        <label class="form-label">Data de chegada</label>
+                                        <input class="form-control" value="@v.DataChegada.ToString("dd/MM/yyyy")" readonly />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Lançada em</label>
+                                        <input class="form-control" value="@v.DataCadastro.ToLocalTime().ToString("dd/MM/yyyy HH:mm")" readonly />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Fornecedor</label>
+                                        <input class="form-control" value="@($"{v.CodFornecedor} - {v.oFornecedor?.RazaoSocial}")" readonly />
+                                    </div>
+                                    <div class="col-12 col-md-3">
+                                        <label class="form-label">CNPJ</label>
+                                        <input class="form-control" value="@FormatarCnpj(v.oFornecedor?.CNPJ)" readonly />
+                                    </div>
+                                    <div class="col-12 col-md-3">
+                                        <label class="form-label">Cidade</label>
+                                        <input class="form-control" value="@v.oFornecedor?.oCidade?.Cidade" readonly />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-header bg-white fw-semibold">Produtos</div>
+                            <div class="card-body p-0">
+                                <div class="table-responsive">
+                                    <table class="table table-sm align-middle mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Produto</th>
+                                                <th>Und.</th>
+                                                <th class="text-end">Qtd.</th>
+                                                <th class="text-end">Val. unitário</th>
+                                                <th class="text-end">Desc. unit. %</th>
+                                                <th class="text-end">Desc. unit. R$</th>
+                                                <th class="text-end">Val. líquido</th>
+                                                <th class="text-end">Desc. total</th>
+                                                <th class="text-end">Total item</th>
+                                                <th class="text-end">Custo (frete)</th>
+                                                <th class="text-end">Custo unitário</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var item in v.Itens)
+                                            {
+                                                <tr>
+                                                    <td><span class="text-muted small">@item.CodProduto -</span> @item.oProduto?.Produto</td>
+                                                    <td>@item.oProduto?.UnidadeMedida</td>
+                                                    <td class="text-end">@item.Quantidade</td>
+                                                    <td class="text-end">@item.PrecoUnitario.ToString("N6")</td>
+                                                    <td class="text-end">@item.DescontoPercentual.ToString("N4")</td>
+                                                    <td class="text-end">@item.DescontoUnitario.ToString("N6")</td>
+                                                    <td class="text-end">@item.PrecoLiquido.ToString("N6")</td>
+                                                    <td class="text-end">@item.DescontoTotal.ToString("N2")</td>
+                                                    <td class="text-end fw-semibold">@item.Total.ToString("N2")</td>
+                                                    <td class="text-end">@item.CustoRateado.ToString("N6")</td>
+                                                    <td class="text-end fw-semibold">@item.CustoUnitario.ToString("N6")</td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-header bg-white fw-semibold">Frete e transportadora</div>
+                            <div class="card-body">
+                                <div class="row g-3">
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Transportadora</label>
+                                        <input class="form-control" value="@(v.oTransportador == null ? "Sem transportadora" : $"{v.oTransportador.CodTransportador} - {v.oTransportador.Nome}")" readonly />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">Frete</label>
+                                        <input class="form-control text-end" value="@v.Frete.ToString("N2")" readonly />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">Seguro</label>
+                                        <input class="form-control text-end" value="@v.Seguro.ToString("N2")" readonly />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">Outras despesas</label>
+                                        <input class="form-control text-end" value="@v.OutrasDespesas.ToString("N2")" readonly />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-header bg-white fw-semibold">Fechamento</div>
+                            <div class="card-body">
+                                <div class="row g-3">
+                                    <div class="col-md-4">
+                                        <label class="form-label text-muted">Total bruto dos produtos</label>
+                                        <input class="form-control text-end" value="@ComprasCalculos.TotalBrutoProdutos(v).ToString("N2")" readonly />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label text-muted">(−) Descontos</label>
+                                        <input class="form-control text-end" value="@ComprasCalculos.TotalDescontos(v).ToString("N2")" readonly />
+                                    </div>
+                                    <div class="col-md-4">
+                                        <label class="form-label text-muted">(=) Total dos produtos</label>
+                                        <input class="form-control text-end" value="@ComprasCalculos.TotalProdutos(v).ToString("N2")" readonly />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label text-muted">(+) Frete + seguro + outras despesas</label>
+                                        <input class="form-control text-end" value="@ComprasCalculos.TotalCustos(v).ToString("N2")" readonly />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label fw-semibold">Total da nota</label>
+                                        <input class="form-control text-end fw-bold bg-success text-white" value="@ComprasCalculos.TotalNota(v).ToString("N2")" readonly />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card border-0 shadow-sm mb-3">
+                            <div class="card-header bg-white fw-semibold">Condição de pagamento</div>
+                            <div class="card-body">
+                                <div class="row g-3 mb-3">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Condição de pagamento</label>
+                                        <input class="form-control" value="@(v.oCondicaoPagamento == null ? "" : $"{v.oCondicaoPagamento.CodCondicao} - {v.oCondicaoPagamento.Descricao}")" readonly />
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="form-label">Forma de pagamento</label>
+                                        <input class="form-control" value="@(v.oFormaPagamento == null ? "" : $"{v.oFormaPagamento.CodFormaPagamento} - {v.oFormaPagamento.FormaPagamento}")" readonly />
+                                    </div>
+                                </div>
+                                <table class="table table-sm mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th style="width:120px">Parcela</th>
+                                            <th style="width:180px">Data de vencimento</th>
+                                            <th class="text-end">Valor da parcela</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var p in v.Parcelas.OrderBy(p => p.Numero))
+                                        {
+                                            <tr>
+                                                <td>@p.Numero / @v.Parcelas.Count</td>
+                                                <td>@p.Vencimento.ToString("dd/MM/yyyy")</td>
+                                                <td class="text-end">@p.Valor.ToString("C2")</td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card border-0 shadow-sm">
+                            <div class="card-body">
+                                <label class="form-label">Observações</label>
+                                <textarea class="form-control" rows="2" readonly>@v.Observacoes</textarea>
+                            </div>
+                        </div>
+                    </fieldset>
+                </div>
+                <div class="modal-footer bg-white">
+                    <button type="button" class="btn btn-dark px-4" @onclick="FecharVisualizacao">Fechar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ModalCategorias @bind-Aberto="modalCategoriaProdutoAberto" ZIndex="1070" CodSelecionado="@novoProduto.CodCategoria" OnSelecionar="SelecionarCategoriaNovoProduto" />
+<ModalCondicoesPagamento @bind-Aberto="modalCondicaoFornecedorAberto" ZIndex="1070" CodSelecionado="@novoFornecedor.CodCondicaoPagamento" OnSelecionar="SelecionarCondicaoNovoFornecedor" />
+<ModalCidades @bind-Aberto="modalCidadeFornecedorAberto" ZIndex="1070" CodSelecionado="@novoFornecedor.CodCidade" OnSelecionar="SelecionarCidadeNovoFornecedor" />
+<ModalCidades @bind-Aberto="modalCidadeTransportadorAberto" ZIndex="1070" CodSelecionado="@novoTransportador.CodCidade" OnSelecionar="SelecionarCidadeNovoTransportador" />
+
+@code {
+    // Listas
+    private List<Compras> listaCompras = new();
+    private List<Fornecedores> listaFornecedores = new();
+    private List<Transportadores> listaTransportadores = new();
+    private List<Produtos> listaProdutos = new();
+    private List<Categorias> listaCategorias = new();
+    private List<CondicaoPagamento> listaCondicoes = new();
+    private List<FormasPagamento> listaFormas = new();
+    private List<Cidades> listaCidades = new();
+
+    // Estado da tela
+    private Compras compraAtual = new();
+    private Compras? compraVisualizar;
+    private bool modalCidadeFornecedorAberto;
+    private bool modalCategoriaProdutoAberto;
+    private bool modalCondicaoFornecedorAberto;
+    private bool modalCidadeTransportadorAberto;
+    private CondicaoPagamento? condicaoSelecionada;
+    private Fornecedores? fornecedorSelecionado;
+    private Transportadores? transportadorSelecionado;
+    private FormasPagamento? formaSelecionada;
+    private bool formaParaNovaCondicao;
+    private bool dadosNotaConfirmados;
+    private bool modalFormAberto;
+    private string? mensagemErro;
+    private string? mensagemSucesso;
+    private string? mensagemErroModal;
+
+    // Popups
+    private bool modalProdutosAberto;
+    private bool cadastroProdutoAberto;
+    private string termoProduto = string.Empty;
+    private Produtos? produtoDetalhe;
+    private Produtos novoProduto = new();
+    private string? erroProdutos;
+
+    private bool modalCondicoesAberto;
+    private bool cadastroCondicaoAberto;
+    private CondicaoPagamento novaCondicao = new();
+    private string? erroNovaCondicao;
+
+    private bool modalFornecedoresAberto;
+    private bool cadastroFornecedorAberto;
+    private string termoFornecedor = string.Empty;
+    private Fornecedores novoFornecedor = new();
+    private string? erroNovoFornecedor;
+
+    private bool modalTransportadoresAberto;
+    private bool cadastroTransportadorAberto;
+    private string termoTransportador = string.Empty;
+    private Transportadores novoTransportador = new();
+    private string? erroNovoTransportador;
+
+    private bool modalFormasAberto;
+    private bool cadastroFormaAberto;
+    private FormasPagamento novaForma = new();
+    private string? erroNovaForma;
+
+    // Totais
+    private decimal TotalBrutoProdutos => ComprasCalculos.TotalBrutoProdutos(compraAtual);
+    private decimal TotalDescontos => ComprasCalculos.TotalDescontos(compraAtual);
+    private decimal TotalProdutos => ComprasCalculos.TotalProdutos(compraAtual);
+    private decimal TotalCustos => ComprasCalculos.TotalCustos(compraAtual);
+    private decimal TotalNota => ComprasCalculos.TotalNota(compraAtual);
+    private bool parcelasGeradas => compraAtual.Parcelas.Any();
+
+    // Número da nota: só dígitos, no máximo 9
+    private string NumeroNotaTexto
+    {
+        get => compraAtual.NumeroNota == 0 ? string.Empty : compraAtual.NumeroNota.ToString();
+        set
+        {
+            var digitos = new string((value ?? string.Empty).Where(char.IsDigit).Take(9).ToArray());
+            compraAtual.NumeroNota = digitos.Length == 0 ? 0 : int.Parse(digitos);
+        }
+    }
+
+    private IEnumerable<Produtos> ProdutosFiltrados
+    {
+        get
+        {
+            var ativos = listaProdutos.OrderBy(p => p.Produto).AsEnumerable();
+            if (string.IsNullOrWhiteSpace(termoProduto)) return ativos;
+
+            var termo = termoProduto.Trim().ToUpper();
+            return ativos.Where(p =>
+                p.CodProduto.ToString() == termo ||
+                (p.CodigoBarras ?? "") == termo ||
+                (p.Referencia ?? "").ToUpper().Contains(termo) ||
+                p.Produto.ToUpper().Contains(termo));
+        }
+    }
+
+    private IEnumerable<Fornecedores> FornecedoresFiltrados
+    {
+        get
+        {
+            var ativos = listaFornecedores.OrderBy(f => f.RazaoSocial).AsEnumerable();
+            if (string.IsNullOrWhiteSpace(termoFornecedor)) return ativos;
+
+            var termo = termoFornecedor.Trim().ToUpper();
+            var digitos = new string(termo.Where(char.IsDigit).ToArray());
+            return ativos.Where(f =>
+                f.CodFornecedor.ToString() == termo ||
+                f.RazaoSocial.ToUpper().Contains(termo) ||
+                (f.NomeFantasia ?? "").ToUpper().Contains(termo) ||
+                (digitos.Length > 0 && f.CNPJ.Contains(digitos)));
+        }
+    }
+
+    private IEnumerable<Transportadores> TransportadoresFiltrados
+    {
+        get
+        {
+            var ativos = listaTransportadores.OrderBy(t => t.Nome).AsEnumerable();
+            if (string.IsNullOrWhiteSpace(termoTransportador)) return ativos;
+
+            var termo = termoTransportador.Trim().ToUpper();
+            var digitos = new string(termo.Where(char.IsDigit).ToArray());
+            return ativos.Where(t =>
+                t.CodTransportador.ToString() == termo ||
+                t.Nome.ToUpper().Contains(termo) ||
+                (digitos.Length > 0 && ((t.CPF ?? "").Contains(digitos) || (t.CNPJ ?? "").Contains(digitos))));
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        listaFornecedores = await fornecedoresService.GetFornecedoresAsync();
+        listaTransportadores = await transportadoresService.GetTransportadoresAsync();
+        listaProdutos = await produtosService.GetProdutosAsync();
+        listaCategorias = await categoriasService.GetCategoriasAsync();
+        listaCondicoes = (await condicaoPagamentoService.GetCondicoesPagamentoAsync()).OrderBy(c => c.Descricao).ToList();
+        listaFormas = (await formasPagamentoService.GetFormasPagamentoAsync()).OrderBy(f => f.FormaPagamento).ToList();
+        listaCidades = await cidadesService.GetCidadesAsync();
+        await CarregarCompras();
+    }
+
+    private async Task CarregarCompras()
+    {
+        listaCompras = await comprasService.GetComprasAsync();
+    }
+
+    // ---------- Modal principal ----------
+    private void AbrirModalNovo()
+    {
+        compraAtual = new Compras { DataEmissao = DateTime.Today, DataChegada = DateTime.Today };
+        LimparSelecoes();
+        mensagemErroModal = null;
+        modalFormAberto = true;
+    }
+
+    private void FecharModalForm()
+    {
+        modalFormAberto = false;
+        compraAtual = new Compras();
+        LimparSelecoes();
+        mensagemErroModal = null;
+    }
+
+    private void LimparSelecoes()
+    {
+        condicaoSelecionada = null;
+        fornecedorSelecionado = null;
+        transportadorSelecionado = null;
+        formaSelecionada = null;
+        dadosNotaConfirmados = false;
+        modalFornecedoresAberto = modalTransportadoresAberto = modalFormasAberto = false;
+    }
+
+    private async Task ConfirmarDadosNota()
+    {
+        mensagemErroModal = null;
+
+        if (compraAtual.Modelo <= 0) { mensagemErroModal = "Informe o modelo da nota."; return; }
+        if (compraAtual.Serie <= 0) { mensagemErroModal = "Informe a série da nota."; return; }
+        if (compraAtual.NumeroNota <= 0) { mensagemErroModal = "Informe o número da nota."; return; }
+        if (fornecedorSelecionado == null || compraAtual.CodFornecedor == 0) { mensagemErroModal = "Selecione o fornecedor."; return; }
+        if (compraAtual.DataEmissao == default) { mensagemErroModal = "Informe a data de emissão."; return; }
+        if (compraAtual.DataChegada == default) { mensagemErroModal = "Informe a data de chegada."; return; }
+        if (compraAtual.DataEmissao.Date > DateTime.Today)
+        { mensagemErroModal = "Data de emissão não pode ser posterior a hoje."; return; }
+        if (compraAtual.DataChegada.Date > DateTime.Today)
+        { mensagemErroModal = "Data de chegada não pode ser posterior a hoje."; return; }
+        if (compraAtual.DataChegada.Date < compraAtual.DataEmissao.Date)
+        { mensagemErroModal = "Data de chegada não pode ser anterior à data de emissão."; return; }
+
+        if (await comprasService.ExisteCompraAsync(compraAtual.Modelo, compraAtual.Serie, compraAtual.NumeroNota, compraAtual.CodFornecedor))
+        { mensagemErroModal = "Esta nota já foi lançada para este fornecedor."; return; }
+
+        dadosNotaConfirmados = true;
+    }
+
+    private void AbrirConsultaFornecedores()
+    {
+        if (dadosNotaConfirmados) return;
+        termoFornecedor = string.Empty;
+        cadastroFornecedorAberto = false;
+        erroNovoFornecedor = null;
+        modalFornecedoresAberto = true;
+    }
+
+    private void SelecionarFornecedor(Fornecedores fornecedor)
+    {
+        if (dadosNotaConfirmados || !fornecedor.Ativo) return;
+        compraAtual.CodFornecedor = fornecedor.CodFornecedor;
+        fornecedorSelecionado = fornecedor;
+        modalFornecedoresAberto = false;
+
+        var condicaoPadrao = listaCondicoes.FirstOrDefault(c => c.CodCondicao == fornecedor.CodCondicaoPagamento && c.Ativo);
+        if (condicaoPadrao != null)
+        {
+            compraAtual.CodCondicaoPagamento = condicaoPadrao.CodCondicao;
+            condicaoSelecionada = condicaoPadrao;
+            AplicarFormaPadrao(condicaoPadrao);
+        }
+    }
+
+    private void AbrirConsultaTransportadores()
+    {
+        termoTransportador = string.Empty;
+        cadastroTransportadorAberto = false;
+        erroNovoTransportador = null;
+        modalTransportadoresAberto = true;
+    }
+
+    private void SelecionarTransportador(Transportadores transportador)
+    {
+        if (!transportador.Ativo) return;
+        compraAtual.CodTransportador = transportador.CodTransportador;
+        transportadorSelecionado = transportador;
+        modalTransportadoresAberto = false;
+    }
+
+    private void LimparTransportador()
+    {
+        compraAtual.CodTransportador = null;
+        transportadorSelecionado = null;
+    }
+
+    private void AbrirConsultaFormas()
+    {
+        formaParaNovaCondicao = false;
+        cadastroFormaAberto = false;
+        erroNovaForma = null;
+        modalFormasAberto = true;
+    }
+
+    private void AbrirConsultaFormasNovaCondicao()
+    {
+        AbrirConsultaFormas();
+        formaParaNovaCondicao = true;
+    }
+
+    private void SelecionarForma(FormasPagamento forma)
+    {
+        if (!forma.Ativo) return;
+        modalFormasAberto = false;
+
+        if (formaParaNovaCondicao)
+        {
+            novaCondicao.CodFormaPagamento = forma.CodFormaPagamento;
+            formaParaNovaCondicao = false;
+            return;
+        }
+
+        compraAtual.CodFormaPagamento = forma.CodFormaPagamento;
+        formaSelecionada = forma;
+    }
+
+    private void AplicarFormaPadrao(CondicaoPagamento condicao)
+    {
+        if (condicao.CodFormaPagamento == 0) return;
+        compraAtual.CodFormaPagamento = condicao.CodFormaPagamento;
+        formaSelecionada = listaFormas.FirstOrDefault(f => f.CodFormaPagamento == condicao.CodFormaPagamento)
+                           ?? condicao.oFormaPagamento;
+    }
+
+    // ---------- Itens ----------
+    private void Recalcular() => ComprasCalculos.RatearCustos(compraAtual);
+
+    private void AlterouItem(ComprasItens item)
+    {
+        // Mantém o percentual de desconto quando muda quantidade ou preço
+        if (item.DescontoPercentual > 0)
+            ComprasCalculos.AplicarDescontoPercentual(item);
+        else
+            item.DescontoUnitario = Math.Clamp(item.DescontoUnitario, 0, Math.Max(item.PrecoUnitario, 0));
+        Recalcular();
+    }
+
+    private void AlterouDescontoPercentual(ComprasItens item)
+    {
+        item.DescontoPercentual = Math.Clamp(item.DescontoPercentual, 0, 100);
+        ComprasCalculos.AplicarDescontoPercentual(item);
+        Recalcular();
+    }
+
+    private void AlterouDescontoValor(ComprasItens item)
+    {
+        item.DescontoUnitario = Math.Clamp(item.DescontoUnitario, 0, item.PrecoUnitario);
+        ComprasCalculos.AplicarDescontoValor(item);
+        Recalcular();
+    }
+
+    private void RemoverItem(ComprasItens item)
+    {
+        if (parcelasGeradas) return;
+        compraAtual.Itens.Remove(item);
+        Recalcular();
+    }
+
+    // ---------- Popup de produtos ----------
+    private void AbrirConsultaProdutos()
+    {
+        if (parcelasGeradas) return;
+        termoProduto = string.Empty;
+        produtoDetalhe = null;
+        cadastroProdutoAberto = false;
+        erroProdutos = null;
+        modalProdutosAberto = true;
+    }
+
+    private void FecharConsultaProdutos()
+    {
+        modalProdutosAberto = false;
+        novoProduto = new Produtos();
+    }
+
+    private void AdicionarProduto(Produtos produto)
+    {
+        if (parcelasGeradas) return;
+
+        if (!produto.Ativo)
+        {
+            erroProdutos = "Produto inativo não pode ser adicionado à nota.";
+            return;
+        }
+
+        if (compraAtual.Itens.Any(i => i.CodProduto == produto.CodProduto))
+        {
+            erroProdutos = "Este produto já está na nota. Altere a quantidade na linha existente.";
+            return;
+        }
+
+        compraAtual.Itens.Add(new ComprasItens
+        {
+            CodProduto = produto.CodProduto,
+            oProduto = produto,
+            Quantidade = 1,
+            PrecoUnitario = produto.PrecoCusto
+        });
+
+        Recalcular();
+        FecharConsultaProdutos();
+    }
+
+    private async Task SalvarNovoProduto()
+    {
+        erroProdutos = null;
+        if (string.IsNullOrWhiteSpace(novoProduto.Produto)) { erroProdutos = "Nome é obrigatório."; return; }
+        if (novoProduto.CodCategoria == 0) { erroProdutos = "Selecione uma categoria."; return; }
+        if (string.IsNullOrWhiteSpace(novoProduto.UnidadeMedida)) { erroProdutos = "Informe a unidade."; return; }
+        if (novoProduto.PrecoVenda <= 0) { erroProdutos = "Preço de venda deve ser maior que zero."; return; }
+
+        try
+        {
+            await produtosService.AddProdutoAsync(novoProduto);
+            listaProdutos = await produtosService.GetProdutosAsync();
+            produtoDetalhe = listaProdutos.FirstOrDefault(p => p.CodProduto == novoProduto.CodProduto);
+            termoProduto = novoProduto.Produto;
+            novoProduto = new Produtos();
+            cadastroProdutoAberto = false;
+        }
+        catch (Exception ex) { erroProdutos = ex.InnerException?.Message ?? ex.Message; }
+    }
+
+    // ---------- Popup de condições ----------
+    private void AbrirConsultaCondicoes()
+    {
+        if (parcelasGeradas) return;
+        cadastroCondicaoAberto = false;
+        erroNovaCondicao = null;
+        modalCondicoesAberto = true;
+    }
+
+    private void SelecionarCondicao(CondicaoPagamento condicao)
+    {
+        if (!condicao.Ativo) return;
+        compraAtual.CodCondicaoPagamento = condicao.CodCondicao;
+        condicaoSelecionada = condicao;
+        AplicarFormaPadrao(condicao);
+        modalCondicoesAberto = false;
+    }
+
+    private void AdicionarParcelaNovaCondicao()
+    {
+        novaCondicao.Parcelas.Add(new CondicaoPagamentoParcela { Numero = novaCondicao.Parcelas.Count + 1 });
+        novaCondicao.NumeroParcelas = novaCondicao.Parcelas.Count;
+    }
+
+    private void RemoverParcelaNovaCondicao(CondicaoPagamentoParcela p)
+    {
+        novaCondicao.Parcelas.Remove(p);
+        for (int i = 0; i < novaCondicao.Parcelas.Count; i++)
+            novaCondicao.Parcelas[i].Numero = i + 1;
+        novaCondicao.NumeroParcelas = novaCondicao.Parcelas.Count;
+    }
+
+    private async Task SalvarNovaCondicao()
+    {
+        erroNovaCondicao = null;
+        if (string.IsNullOrWhiteSpace(novaCondicao.Descricao)) { erroNovaCondicao = "Descrição é obrigatória."; return; }
+        if (novaCondicao.CodFormaPagamento == 0) { erroNovaCondicao = "Selecione a forma de pagamento padrão."; return; }
+
+        try
+        {
+            await condicaoPagamentoService.AddCondicaoAsync(novaCondicao);
+            listaCondicoes = (await condicaoPagamentoService.GetCondicoesPagamentoAsync()).OrderBy(c => c.Descricao).ToList();
+            var criada = listaCondicoes.FirstOrDefault(c => c.CodCondicao == novaCondicao.CodCondicao);
+            novaCondicao = new CondicaoPagamento();
+            cadastroCondicaoAberto = false;
+            if (criada != null) SelecionarCondicao(criada);
+        }
+        catch (Exception ex) { erroNovaCondicao = ex.InnerException?.Message ?? ex.Message; }
+    }
+
+    // ---------- Parcelas ----------
+    private void GerarParcelas()
+    {
+        mensagemErroModal = null;
+
+        if (!compraAtual.Itens.Any()) { mensagemErroModal = "Adicione ao menos um produto."; return; }
+        if (compraAtual.Itens.Any(i => i.Quantidade <= 0 || i.PrecoUnitario <= 0))
+        { mensagemErroModal = "Todos os itens precisam de quantidade e valor unitário maiores que zero."; return; }
+        if (condicaoSelecionada == null) { mensagemErroModal = "Selecione a condição de pagamento."; return; }
+
+        var erroDatas = ValidarDatas();
+        if (erroDatas != null) { mensagemErroModal = erroDatas; return; }
+
+        Recalcular();
+        var parcelas = ComprasCalculos.GerarParcelas(compraAtual, condicaoSelecionada);
+        if (parcelas.Any(p => p.Vencimento.Date < compraAtual.DataEmissao.Date))
+        { mensagemErroModal = "Nenhum vencimento pode ser anterior à data de emissão."; return; }
+
+        compraAtual.Parcelas = parcelas;
+    }
+
+    private void AjustarDataChegada()
+    {
+        if (compraAtual.DataChegada.Date < compraAtual.DataEmissao.Date)
+            compraAtual.DataChegada = compraAtual.DataEmissao.Date;
+    }
+
+    private string? ValidarDatas()
+    {
+        if (compraAtual.DataEmissao.Date > DateTime.Today)
+            return "Data de emissão não pode ser posterior a hoje.";
+        if (compraAtual.DataChegada.Date < compraAtual.DataEmissao.Date)
+            return "Data de chegada não pode ser anterior à data de emissão.";
+        if (compraAtual.DataChegada.Date > DateTime.Today)
+            return "Data de chegada não pode ser posterior a hoje.";
+        if (compraAtual.Parcelas.Any(p => p.Vencimento.Date < compraAtual.DataEmissao.Date))
+            return "Nenhum vencimento pode ser anterior à data de emissão.";
+        return null;
+    }
+
+    private void RefazerParcelas()
+    {
+        compraAtual.Parcelas.Clear();
+    }
+
+    // ---------- Cadastros rápidos ----------
+    private string CidadeTexto(int codCidade)
+    {
+        var cidade = listaCidades.FirstOrDefault(c => c.CodCidade == codCidade);
+        return cidade == null ? "" : $"{cidade.CodCidade} - {cidade.Cidade} - {cidade.oEstado?.UF}";
+    }
+
+    private void GuardarCidade(Cidades cidade)
+    {
+        if (!listaCidades.Any(c => c.CodCidade == cidade.CodCidade)) listaCidades.Add(cidade);
+    }
+
+    private void SelecionarCategoriaNovoProduto(Categorias categoria)
+    {
+        if (!listaCategorias.Any(c => c.CodCategoria == categoria.CodCategoria)) listaCategorias.Add(categoria);
+        novoProduto.CodCategoria = categoria.CodCategoria;
+    }
+
+    private void SelecionarCondicaoNovoFornecedor(CondicaoPagamento condicao)
+    {
+        if (!listaCondicoes.Any(c => c.CodCondicao == condicao.CodCondicao)) listaCondicoes.Add(condicao);
+        novoFornecedor.CodCondicaoPagamento = condicao.CodCondicao;
+    }
+
+    private void SelecionarCidadeNovoFornecedor(Cidades cidade)
+    {
+        GuardarCidade(cidade);
+        novoFornecedor.CodCidade = cidade.CodCidade;
+    }
+
+    private void SelecionarCidadeNovoTransportador(Cidades cidade)
+    {
+        GuardarCidade(cidade);
+        novoTransportador.CodCidade = cidade.CodCidade;
+    }
+
+    private async Task SalvarNovoFornecedor()
+    {
+        erroNovoFornecedor = null;
+        if (string.IsNullOrWhiteSpace(novoFornecedor.RazaoSocial)) { erroNovoFornecedor = "Razão social é obrigatória."; return; }
+        if (string.IsNullOrWhiteSpace(novoFornecedor.CNPJ)) { erroNovoFornecedor = "CNPJ é obrigatório."; return; }
+        if (novoFornecedor.CodCidade == 0) { erroNovoFornecedor = "Selecione uma cidade."; return; }
+
+        try
+        {
+            await fornecedoresService.AddFornecedorAsync(novoFornecedor);
+            listaFornecedores = await fornecedoresService.GetFornecedoresAsync();
+            var criado = listaFornecedores.FirstOrDefault(f => f.CodFornecedor == novoFornecedor.CodFornecedor);
+            novoFornecedor = new Fornecedores();
+            cadastroFornecedorAberto = false;
+            if (criado != null) SelecionarFornecedor(criado);
+        }
+        catch (Exception ex) { erroNovoFornecedor = ex.InnerException?.Message ?? ex.Message; }
+    }
+
+    private async Task SalvarNovoTransportador()
+    {
+        erroNovoTransportador = null;
+        if (string.IsNullOrWhiteSpace(novoTransportador.Nome)) { erroNovoTransportador = "Nome é obrigatório."; return; }
+        if (string.IsNullOrWhiteSpace(novoTransportador.CPF) && string.IsNullOrWhiteSpace(novoTransportador.CNPJ))
+        { erroNovoTransportador = "Informe CPF ou CNPJ."; return; }
+        if (novoTransportador.CodCidade == 0) { erroNovoTransportador = "Selecione uma cidade."; return; }
+
+        try
+        {
+            await transportadoresService.AddTransportadorAsync(novoTransportador);
+            listaTransportadores = await transportadoresService.GetTransportadoresAsync();
+            var criado = listaTransportadores.FirstOrDefault(t => t.CodTransportador == novoTransportador.CodTransportador);
+            novoTransportador = new Transportadores();
+            cadastroTransportadorAberto = false;
+            if (criado != null) SelecionarTransportador(criado);
+        }
+        catch (Exception ex) { erroNovoTransportador = ex.InnerException?.Message ?? ex.Message; }
+    }
+
+    private async Task SalvarNovaForma()
+    {
+        erroNovaForma = null;
+        if (string.IsNullOrWhiteSpace(novaForma.FormaPagamento)) { erroNovaForma = "Descrição é obrigatória."; return; }
+
+        try
+        {
+            await formasPagamentoService.AddFormaPagamentoAsync(novaForma);
+            listaFormas = (await formasPagamentoService.GetFormasPagamentoAsync()).OrderBy(f => f.FormaPagamento).ToList();
+            var criada = listaFormas.FirstOrDefault(f => f.CodFormaPagamento == novaForma.CodFormaPagamento);
+            novaForma = new FormasPagamento();
+            cadastroFormaAberto = false;
+            if (criada != null) SelecionarForma(criada);
+        }
+        catch (Exception ex) { erroNovaForma = ex.InnerException?.Message ?? ex.Message; }
+    }
+
+    // ---------- Salvar ----------
+    private async Task Salvar()
+    {
+        LimparMensagens();
+        mensagemErroModal = null;
+
+        if (!dadosNotaConfirmados) { mensagemErroModal = "Confirme os dados da nota antes de salvar."; return; }
+        if (!parcelasGeradas) { mensagemErroModal = "Gere as parcelas antes de salvar."; return; }
+
+        var erroDatas = ValidarDatas();
+        if (erroDatas != null) { mensagemErroModal = erroDatas; return; }
+
+        try
+        {
+            await comprasService.AddCompraAsync(compraAtual);
+            mensagemSucesso = "Compra salva com sucesso. Estoque e custo dos produtos atualizados.";
+            FecharModalForm();
+            listaProdutos = await produtosService.GetProdutosAsync();
+            await CarregarCompras();
+        }
+        catch (Exception ex)
+        {
+            mensagemErroModal = ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+
+    private void FecharVisualizacao() => compraVisualizar = null;
+
+    private void LimparMensagens()
+    {
+        mensagemErro = null;
+        mensagemSucesso = null;
+    }
+
+    private static string FormatarCnpj(string? cnpj)
+    {
+        if (string.IsNullOrWhiteSpace(cnpj) || cnpj.Length != 14) return cnpj ?? string.Empty;
+        return Convert.ToUInt64(cnpj).ToString(@"00\.000\.000\/0000\-00");
+    }
+}

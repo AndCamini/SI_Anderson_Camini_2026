@@ -1,0 +1,388 @@
+﻿@page "/fornecedores"
+@rendermode InteractiveServer
+@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject FornecedoresService fornecedoresService
+@inject CidadesService cidadesService
+@inject CondicaoPagamentoService condicaoPagamentoService
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h3 class="mb-0">Fornecedores</h3>
+    <button class="btn btn-primary" @onclick="AbrirModalNovo">+ Cadastrar novo</button>
+</div>
+
+@if (!string.IsNullOrEmpty(mensagemErro))
+{
+    <div class="alert alert-danger alert-dismissible">
+        @mensagemErro
+        <button type="button" class="btn-close" @onclick="LimparMensagens"></button>
+    </div>
+}
+@if (!string.IsNullOrEmpty(mensagemSucesso))
+{
+    <div class="alert alert-success alert-dismissible">
+        @mensagemSucesso
+        <button type="button" class="btn-close" @onclick="LimparMensagens"></button>
+    </div>
+}
+
+<table class="table table-striped table-hover">
+    <thead class="table-dark">
+        <tr>
+            <th>Cód</th>
+            <th>Razão Social</th>
+            <th>Nome Fantasia</th>
+            <th>CNPJ</th>
+            <th>Email</th>
+            <th>Telefone</th>
+            <th>Cidade</th>
+            <th>Ativo</th>
+            <th>Ações</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var f in listaFornecedores)
+        {
+            <tr>
+                <td>@f.CodFornecedor</td>
+                <td>@f.RazaoSocial</td>
+                <td>@f.NomeFantasia</td>
+                <td>@f.CNPJ</td>
+                <td>@f.Email</td>
+                <td>@f.Telefone</td>
+                <td>@f.oCidade?.Cidade</td>
+                <td>@(f.Ativo ? "Sim" : "Não")</td>
+                <td>
+                    <button class="btn btn-warning btn-sm" @onclick="() => AbrirModalEditar(f)">Editar</button>
+                    <button class="btn btn-danger btn-sm" @onclick="() => AbrirModalExcluir(f)">Excluir</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@* Modal Cadastro/Edição *@
+@if (modalFormAberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5)">
+        <div class="modal-dialog modal-xl">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">@(fornecedorAtual.CodFornecedor == 0 ? "Novo Fornecedor" : "Editar Fornecedor")</h5>
+                    <button type="button" class="btn-close" @onclick="FecharModalForm"></button>
+                </div>
+                <EditForm Model="@fornecedorAtual" OnValidSubmit="Salvar" FormName="formFornecedores">
+                    <DataAnnotationsValidator />
+                    <div class="modal-body">
+                        @if (!string.IsNullOrEmpty(mensagemErroModal))
+                        {
+                            <div class="alert alert-danger">@mensagemErroModal</div>
+                        }
+                        <div class="row g-3">
+                            <div class="col-auto">
+                                <label class="form-label d-block">Status</label>
+                                <div class="form-check form-switch mt-2">
+                                    <InputCheckbox @bind-Value="fornecedorAtual.Ativo" class="form-check-input" role="switch" id="ativoCheckForn" />
+                                    <label class="form-check-label @(fornecedorAtual.Ativo ? "text-success" : "text-muted")" for="ativoCheckForn">@(fornecedorAtual.Ativo ? "Ativo" : "Inativo")</label>
+                                </div>
+                            </div>
+                            <div class="w-100 mt-0"></div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Razão Social <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="fornecedorAtual.RazaoSocial" class="form-control" placeholder="Digite a razão social" />
+                                <ValidationMessage For="@(() => fornecedorAtual.RazaoSocial)" />
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Nome Fantasia</label>
+                                <InputText @bind-Value="fornecedorAtual.NomeFantasia" class="form-control" placeholder="Nome fantasia" />
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">CNPJ <span class="text-danger">*</span></label>
+                                <InputText @bind-Value="fornecedorAtual.CNPJ" class="form-control" maxlength="14" placeholder="Somente números" />
+                                <ValidationMessage For="@(() => fornecedorAtual.CNPJ)" />
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Inscrição Estadual</label>
+                                <InputText @bind-Value="fornecedorAtual.InscricaoEstadual" class="form-control" maxlength="20" placeholder="Número da I.E." />
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label">CEP</label>
+                                <InputText @bind-Value="fornecedorAtual.CEP" class="form-control" maxlength="8" placeholder="Somente números" />
+                            </div>
+                            <div class="col-8 col-md-8">
+                                <label class="form-label">Logradouro</label>
+                                <InputText @bind-Value="fornecedorAtual.Rua" class="form-control" placeholder="Rua, avenida, alameda..." />
+                            </div>
+                            <div class="col-12 col-md-2">
+                                <label class="form-label">Número</label>
+                                <InputText @bind-Value="fornecedorAtual.Numero" class="form-control" maxlength="10" placeholder="Nº" />
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Bairro</label>
+                                <InputText @bind-Value="fornecedorAtual.Bairro" class="form-control" placeholder="Bairro" />
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Complemento</label>
+                                <InputText @bind-Value="fornecedorAtual.Complemento" class="form-control" placeholder="Apto, bloco, sala..." />
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Cidade <span class="text-danger">*</span></label>
+                                <div class="input-group">
+                                    <input class="form-control" readonly value="@CidadeSelecionadaTexto" placeholder="Selecionar cidade..." />
+                                    <button type="button" class="btn btn-outline-secondary" @onclick="AbrirConsultaCidades">
+                                        <i class="bi bi-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="col-12 col-md-4">
+                                <label class="form-label">Condição de Pagamento</label>
+                                <div class="input-group">
+                                    <input class="form-control" readonly value="@CondicaoTexto(fornecedorAtual.CodCondicaoPagamento)" placeholder="Selecionar condição..." />
+                                        @if (fornecedorAtual.CodCondicaoPagamento != null)
+                                        {
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => fornecedorAtual.CodCondicaoPagamento = null">
+                                                <i class="bi bi-x-lg"></i>
+                                            </button>
+                                        }
+                                    <button type="button" class="btn btn-outline-secondary" @onclick="() => modalCondicoesAberto = true">
+                                        <i class="bi bi-search"></i>
+                                    </button>
+                                </div>
+                            </div>
+                            <div class="w-100 mt-0"></div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">E-mail</label>
+                                <InputText @bind-Value="fornecedorAtual.Email" class="form-control" placeholder="email@exemplo.com" />
+                            </div>
+                            <div class="col-12 col-md-6">
+                                <label class="form-label">Telefone</label>
+                                <InputText @bind-Value="fornecedorAtual.Telefone" class="form-control" maxlength="15" placeholder="(00) 00000-0000" />
+                            </div>
+                        </div>
+                        @if (fornecedorAtual.CodFornecedor != 0)
+                        {
+                            <hr class="my-3" />
+                            <div class="row g-3 text-muted small">
+                                <div class="col-md-4">
+                                    <label class="form-label">Cadastrado em</label>
+                                    <input type="text" class="form-control form-control-sm"
+                                           value="@fornecedorAtual.DataCadastro.ToString("dd/MM/yyyy HH:mm")" disabled />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Última Alteração</label>
+                                    <input type="text" class="form-control form-control-sm"
+                                           value="@(fornecedorAtual.DataUltimaAlteracao?.ToString("dd/MM/yyyy HH:mm") ?? "—")" disabled />
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label">Alterado por</label>
+                                    <input type="text" class="form-control form-control-sm"
+                                           value="@(fornecedorAtual.UsuarioUltimaAlteracao ?? "—")" disabled />
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="modal-footer">
+                        <button type="submit" class="btn btn-dark px-4">Salvar</button>
+                        <button type="button" class="btn btn-link text-secondary text-decoration-none" @onclick="FecharModalForm">Cancelar</button>
+                    </div>
+                </EditForm>
+            </div>
+        </div>
+    </div>
+}
+
+<ModalCondicoesPagamento @bind-Aberto="modalCondicoesAberto" CodSelecionado="@fornecedorAtual.CodCondicaoPagamento" OnSelecionar="SelecionarCondicao" />
+<ModalCidades @bind-Aberto="modalCidadesAberto" CodSelecionado="@fornecedorAtual.CodCidade" OnSelecionar="SelecionarCidade" />
+
+@* Modal Confirmação de Exclusão *@
+@if (modalExcluirAberto && fornecedorExcluir != null)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5)">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header bg-danger text-white">
+                    <h5 class="modal-title">Confirmar Exclusão</h5>
+                    <button type="button" class="btn-close btn-close-white" @onclick="FecharModalExcluir"></button>
+                </div>
+                <div class="modal-body">
+                    <p class="text-danger fw-bold">Tem certeza que deseja excluir este fornecedor? Esta ação não pode ser desfeita.</p>
+                    <table class="table table-sm table-bordered">
+                        <tbody>
+                            <tr><th>Código</th><td>@fornecedorExcluir.CodFornecedor</td></tr>
+                            <tr><th>Razão Social</th><td>@fornecedorExcluir.RazaoSocial</td></tr>
+                            <tr><th>Nome Fantasia</th><td>@fornecedorExcluir.NomeFantasia</td></tr>
+                            <tr><th>CNPJ</th><td>@fornecedorExcluir.CNPJ</td></tr>
+                            <tr><th>Inscrição Estadual</th><td>@fornecedorExcluir.InscricaoEstadual</td></tr>
+                            <tr><th>Email</th><td>@fornecedorExcluir.Email</td></tr>
+                            <tr><th>Telefone</th><td>@fornecedorExcluir.Telefone</td></tr>
+                            <tr><th>Cidade</th><td>@fornecedorExcluir.oCidade?.Cidade</td></tr>
+                            <tr><th>Ativo</th><td>@(fornecedorExcluir.Ativo ? "Sim" : "Não")</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" @onclick="FecharModalExcluir">Cancelar</button>
+                    <button type="button" class="btn btn-danger" @onclick="ConfirmarExclusao">Excluir</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private List<Fornecedores> listaFornecedores = new();
+    private List<Cidades> listaCidades = new();
+    private List<CondicaoPagamento> listaCondicoes = new();
+    private Fornecedores fornecedorAtual = new();
+    private Fornecedores? fornecedorExcluir;
+    private bool modalFormAberto = false;
+    private bool modalExcluirAberto = false;
+    private string? mensagemErro;
+    private string? mensagemSucesso;
+    private string? mensagemErroModal;
+    private bool modalCidadesAberto;
+
+    private string CidadeSelecionadaTexto
+    {
+        get
+        {
+            var cidade = listaCidades.FirstOrDefault(c => c.CodCidade == fornecedorAtual.CodCidade);
+            return cidade == null ? "" : $"{cidade.CodCidade} - {cidade.Cidade} - {cidade.oEstado?.UF}";
+        }
+    }
+
+    private bool modalCondicoesAberto;
+
+    private string CondicaoTexto(int? codCondicao)
+    {
+        var condicao = listaCondicoes.FirstOrDefault(c => c.CodCondicao == codCondicao);
+        return condicao == null ? "" : $"{condicao.CodCondicao} - {condicao.Descricao}";
+    }
+
+    private void SelecionarCondicao(CondicaoPagamento condicao)
+    {
+        if (!listaCondicoes.Any(c => c.CodCondicao == condicao.CodCondicao)) listaCondicoes.Add(condicao);
+        fornecedorAtual.CodCondicaoPagamento = condicao.CodCondicao;
+    }
+
+    private void AbrirConsultaCidades()
+    {
+        modalCidadesAberto = true;
+    }
+
+    private void SelecionarCidade(Cidades cidade)
+    {
+        fornecedorAtual.CodCidade = cidade.CodCidade;
+        if (!listaCidades.Any(c => c.CodCidade == cidade.CodCidade)) listaCidades.Add(cidade);
+        modalCidadesAberto = false;
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        listaCidades = await cidadesService.GetCidadesAsync();
+        listaCondicoes = await condicaoPagamentoService.GetCondicoesPagamentoAsync();
+        await CarregarFornecedores();
+    }
+
+    private async Task CarregarFornecedores()
+    {
+        listaFornecedores = await fornecedoresService.GetFornecedoresAsync();
+    }
+
+    private void AbrirModalNovo()
+    {
+        fornecedorAtual = new Fornecedores();
+        mensagemErroModal = null;
+        modalFormAberto = true;
+    }
+
+    private void AbrirModalEditar(Fornecedores f)
+    {
+        fornecedorAtual = new Fornecedores
+        {
+            CodFornecedor = f.CodFornecedor,
+            RazaoSocial = f.RazaoSocial,
+            NomeFantasia = f.NomeFantasia,
+            CNPJ = f.CNPJ,
+            InscricaoEstadual = f.InscricaoEstadual,
+            Email = f.Email,
+            Telefone = f.Telefone,
+            CEP = f.CEP,
+            Rua = f.Rua,
+            Numero = f.Numero,
+            Complemento = f.Complemento,
+            Bairro = f.Bairro,
+            CodCidade = f.CodCidade,
+            CodCondicaoPagamento = f.CodCondicaoPagamento,
+            DataCadastro = f.DataCadastro,
+            DataUltimaAlteracao = f.DataUltimaAlteracao,
+            UsuarioUltimaAlteracao = f.UsuarioUltimaAlteracao,
+            Ativo = f.Ativo
+        };
+        mensagemErroModal = null;
+        modalFormAberto = true;
+    }
+
+    private void FecharModalForm()
+    {
+        modalFormAberto = false;
+        fornecedorAtual = new Fornecedores();
+        mensagemErroModal = null;
+    }
+
+    private void AbrirModalExcluir(Fornecedores f)
+    {
+        fornecedorExcluir = f;
+        modalExcluirAberto = true;
+    }
+
+    private void FecharModalExcluir()
+    {
+        modalExcluirAberto = false;
+        fornecedorExcluir = null;
+    }
+
+    private async Task Salvar()
+    {
+        LimparMensagens();
+        try
+        {
+            if (fornecedorAtual.CodFornecedor == 0)
+                await fornecedoresService.AddFornecedorAsync(fornecedorAtual);
+            else
+                await fornecedoresService.UpdateFornecedorAsync(fornecedorAtual);
+
+            mensagemSucesso = "Fornecedor salvo com sucesso.";
+            FecharModalForm();
+            await CarregarFornecedores();
+        }
+        catch (Exception ex)
+        {
+            mensagemErroModal = ex.Message;
+        }
+    }
+
+    private async Task ConfirmarExclusao()
+    {
+        if (fornecedorExcluir == null) return;
+        LimparMensagens();
+        try
+        {
+            await fornecedoresService.DeleteFornecedorAsync(fornecedorExcluir.CodFornecedor);
+            mensagemSucesso = "Fornecedor excluído com sucesso.";
+            FecharModalExcluir();
+            await CarregarFornecedores();
+        }
+        catch (Exception ex)
+        {
+            mensagemErro = ex.Message;
+            FecharModalExcluir();
+        }
+    }
+
+    private void LimparMensagens()
+    {
+        mensagemErro = null;
+        mensagemSucesso = null;
+    }
+}

@@ -1,0 +1,180 @@
+﻿@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject CidadesService cidadesService
+
+@if (Aberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:@ZIndex">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-geo-alt me-2"></i>Cidades</h5>
+                    <button type="button" class="btn-close" @onclick="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, cidade, estado ou UF"
+                               @bind="termo" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroAberto = !cadastroAberto; erro = null; }">
+                            + Nova cidade
+                        </button>
+                    </div>
+
+                    @if (cadastroAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Nova cidade</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erro))
+                                {
+                                    <div class="alert alert-danger py-1">@erro</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-md-5">
+                                        <label class="form-label">Cidade</label>
+                                        <InputText @bind-Value="novo.Cidade" class="form-control form-control-sm" maxlength="85" />
+                                    </div>
+                                    <div class="col-8 col-md-5">
+                                        <label class="form-label">Estado</label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly placeholder="Selecionar estado..."
+                                                   value="@(estadoNovo == null ? "" : $"{estadoNovo.CodEstado} - {estadoNovo.Estado} - {estadoNovo.UF}")" />
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => modalEstadosAberto = true">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">DDD</label>
+                                        <InputNumber @bind-Value="novo.DDD" class="form-control form-control-sm text-end" />
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="Salvar">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Cidade</th>
+                                <th>Estado</th>
+                                <th>UF</th>
+                                <th class="text-end">DDD</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Filtrados.Any())
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-3">Nenhuma cidade encontrada.</td></tr>
+                            }
+                            @foreach (var c in Filtrados)
+                            {
+                                <tr class="@(CodSelecionado == c.CodCidade ? "table-primary" : "")">
+                                    <td>@c.CodCidade</td>
+                                    <td>@c.Cidade</td>
+                                    <td>@c.oEstado?.Estado</td>
+                                    <td>@c.oEstado?.UF</td>
+                                    <td class="text-end">@c.DDD</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" @onclick="() => Selecionar(c)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ModalEstados @bind-Aberto="modalEstadosAberto" ZIndex="@(ZIndex + 10)" CodSelecionado="@estadoNovo?.CodEstado" OnSelecionar="SelecionarEstado" />
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback<bool> AbertoChanged { get; set; }
+    [Parameter] public int ZIndex { get; set; } = 1060;
+    [Parameter] public int? CodSelecionado { get; set; }
+    [Parameter] public EventCallback<Cidades> OnSelecionar { get; set; }
+
+    private List<Cidades> lista = new();
+    private bool estavaAberto;
+    private bool cadastroAberto;
+    private bool modalEstadosAberto;
+    private string termo = string.Empty;
+    private Cidades novo = new();
+    private Estados? estadoNovo;
+    private string? erro;
+
+    private IEnumerable<Cidades> Filtrados
+    {
+        get
+        {
+            var ordenados = lista.OrderBy(c => c.Cidade);
+            if (string.IsNullOrWhiteSpace(termo)) return ordenados;
+
+            var t = termo.Trim().ToUpper();
+            return ordenados.Where(c =>
+                c.CodCidade.ToString() == t ||
+                (c.Cidade ?? "").ToUpper().Contains(t) ||
+                (c.oEstado?.UF ?? "").ToUpper() == t ||
+                (c.oEstado?.Estado ?? "").ToUpper().Contains(t));
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Aberto && !estavaAberto)
+        {
+            termo = string.Empty;
+            cadastroAberto = false;
+            modalEstadosAberto = false;
+            erro = null;
+            novo = new Cidades();
+            estadoNovo = null;
+            lista = await cidadesService.GetCidadesAsync();
+        }
+        estavaAberto = Aberto;
+    }
+
+    private void SelecionarEstado(Estados estado)
+    {
+        estadoNovo = estado;
+        novo.CodEstado = estado.CodEstado;
+    }
+
+    private async Task Fechar()
+    {
+        estavaAberto = false;
+        modalEstadosAberto = false;
+        await AbertoChanged.InvokeAsync(false);
+    }
+
+    private async Task Selecionar(Cidades cidade)
+    {
+        await OnSelecionar.InvokeAsync(cidade);
+        await Fechar();
+    }
+
+    private async Task Salvar()
+    {
+        erro = null;
+        try
+        {
+            await cidadesService.AddCidadeAsync(novo);
+            lista = await cidadesService.GetCidadesAsync();
+            var criada = lista.FirstOrDefault(c => c.CodCidade == novo.CodCidade);
+            if (criada != null) await Selecionar(criada);
+        }
+        catch (Exception ex)
+        {
+            erro = ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+}

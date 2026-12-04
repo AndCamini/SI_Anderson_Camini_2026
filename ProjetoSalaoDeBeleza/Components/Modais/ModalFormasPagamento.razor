@@ -1,0 +1,158 @@
+﻿@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject FormasPagamentoService formasPagamentoService
+
+@if (Aberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:@ZIndex">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-wallet2 me-2"></i>Formas de pagamento</h5>
+                    <button type="button" class="btn-close" @onclick="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código ou descrição"
+                               @bind="termo" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroAberto = !cadastroAberto; erro = null; }">
+                            + Nova forma
+                        </button>
+                    </div>
+
+                    @if (cadastroAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Nova forma de pagamento</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erro))
+                                {
+                                    <div class="alert alert-danger py-1">@erro</div>
+                                }
+                                <div class="row g-2 align-items-end">
+                                    <div class="col-md-6">
+                                        <label class="form-label">Descrição</label>
+                                        <InputText @bind-Value="novo.FormaPagamento" class="form-control form-control-sm" maxlength="50" />
+                                    </div>
+                                    <div class="col-md-3">
+                                        <div class="form-check form-switch mb-1">
+                                            <InputCheckbox @bind-Value="novo.Ativo" class="form-check-input" role="switch" id="ativoNovaForma" />
+                                            <label class="form-check-label" for="ativoNovaForma">@(novo.Ativo ? "Ativo" : "Inativo")</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-3">
+                                        <button type="button" class="btn btn-primary btn-sm w-100" @onclick="Salvar">Salvar</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Descrição</th>
+                                <th>Ativo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Filtrados.Any())
+                            {
+                                <tr><td colspan="4" class="text-center text-muted py-3">Nenhuma forma encontrada.</td></tr>
+                            }
+                            @foreach (var f in Filtrados)
+                            {
+                                <tr class="@(CodSelecionado == f.CodFormaPagamento ? "table-primary" : "") @(f.Ativo ? "" : "text-muted")">
+                                    <td>@f.CodFormaPagamento</td>
+                                    <td>@f.FormaPagamento</td>
+                                    <td>@(f.Ativo ? "Sim" : "Não")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@(!f.Ativo)" @onclick="() => Selecionar(f)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback<bool> AbertoChanged { get; set; }
+    [Parameter] public int ZIndex { get; set; } = 1060;
+    [Parameter] public int? CodSelecionado { get; set; }
+    [Parameter] public EventCallback<FormasPagamento> OnSelecionar { get; set; }
+
+    private List<FormasPagamento> lista = new();
+    private bool estavaAberto;
+    private bool cadastroAberto;
+    private string termo = string.Empty;
+    private FormasPagamento novo = new();
+    private string? erro;
+
+    private IEnumerable<FormasPagamento> Filtrados
+    {
+        get
+        {
+            var ordenados = lista.OrderBy(f => f.FormaPagamento);
+            if (string.IsNullOrWhiteSpace(termo)) return ordenados;
+
+            var t = termo.Trim().ToUpper();
+            return ordenados.Where(f =>
+                f.CodFormaPagamento.ToString() == t ||
+                f.FormaPagamento.ToUpper().Contains(t));
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Aberto && !estavaAberto)
+        {
+            termo = string.Empty;
+            cadastroAberto = false;
+            erro = null;
+            novo = new FormasPagamento();
+            lista = await formasPagamentoService.GetFormasPagamentoAsync();
+        }
+        estavaAberto = Aberto;
+    }
+
+    private async Task Fechar()
+    {
+        estavaAberto = false;
+        await AbertoChanged.InvokeAsync(false);
+    }
+
+    private async Task Selecionar(FormasPagamento forma)
+    {
+        if (!forma.Ativo) return;
+        await OnSelecionar.InvokeAsync(forma);
+        await Fechar();
+    }
+
+    private async Task Salvar()
+    {
+        erro = null;
+        try
+        {
+            await formasPagamentoService.AddFormaPagamentoAsync(novo);
+            lista = await formasPagamentoService.GetFormasPagamentoAsync();
+            var criada = lista.FirstOrDefault(f => f.CodFormaPagamento == novo.CodFormaPagamento);
+            cadastroAberto = false;
+            if (criada != null && criada.Ativo) await Selecionar(criada);
+            novo = new FormasPagamento();
+        }
+        catch (Exception ex)
+        {
+            erro = ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+}

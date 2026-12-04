@@ -1,0 +1,228 @@
+﻿@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject TransportadoresService transportadoresService
+
+@if (Aberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:@ZIndex">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-truck me-2"></i>Transportadoras</h5>
+                    <button type="button" class="btn-close" @onclick="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, nome, CPF ou CNPJ"
+                               @bind="termo" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroAberto = !cadastroAberto; erro = null; }">
+                            + Nova transportadora
+                        </button>
+                    </div>
+
+                    @if (cadastroAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Nova transportadora</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erro))
+                                {
+                                    <div class="alert alert-danger py-1">@erro</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox @bind-Value="novo.Ativo" class="form-check-input" role="switch" id="ativoNovaTransportadora" />
+                                            <label class="form-check-label" for="ativoNovaTransportadora">@(novo.Ativo ? "Ativo" : "Inativo")</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-12">
+                                        <label class="form-label">Transportadora <span class="text-danger">*</span></label>
+                                        <InputText @bind-Value="novo.Nome" class="form-control form-control-sm" placeholder="Digite o nome ou razão social" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">CPF <small class="text-muted">(pessoa física)</small></label>
+                                        <InputText @bind-Value="novo.CPF" class="form-control form-control-sm" maxlength="11" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">CNPJ <small class="text-muted">(pessoa jurídica)</small></label>
+                                        <InputText @bind-Value="novo.CNPJ" class="form-control form-control-sm" maxlength="14" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">CEP</label>
+                                        <InputText @bind-Value="novo.CEP" class="form-control form-control-sm" maxlength="8" placeholder="Somente números" />
+                                    </div>
+                                    <div class="col-8 col-md-8">
+                                        <label class="form-label">Logradouro</label>
+                                        <InputText @bind-Value="novo.Rua" class="form-control form-control-sm" placeholder="Rua, avenida, alameda..." />
+                                    </div>
+                                    <div class="col-12 col-md-2">
+                                        <label class="form-label">Número</label>
+                                        <InputText @bind-Value="novo.Numero" class="form-control form-control-sm" maxlength="10" placeholder="Nº" />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Bairro</label>
+                                        <InputText @bind-Value="novo.Bairro" class="form-control form-control-sm" placeholder="Bairro" />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Complemento</label>
+                                        <InputText @bind-Value="novo.Complemento" class="form-control form-control-sm" placeholder="Apto, bloco, sala..." />
+                                    </div>
+                                    <div class="col-12 col-md-4">
+                                        <label class="form-label">Cidade <span class="text-danger">*</span></label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly placeholder="Selecionar cidade..."
+                                                   value="@(cidadeNova == null ? "" : $"{cidadeNova.CodCidade} - {cidadeNova.Cidade} - {cidadeNova.oEstado?.UF}")" />
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => modalCidadesAberto = true">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">E-mail</label>
+                                        <InputText @bind-Value="novo.Email" class="form-control form-control-sm" placeholder="email@exemplo.com" />
+                                    </div>
+                                    <div class="col-12 col-md-6">
+                                        <label class="form-label">Telefone</label>
+                                        <InputText @bind-Value="novo.Telefone" class="form-control form-control-sm" maxlength="15" placeholder="(00) 00000-0000" />
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="Salvar">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Nome</th>
+                                <th>CPF</th>
+                                <th>CNPJ</th>
+                                <th>E-mail</th>
+                                <th>Telefone</th>
+                                <th>Cidade</th>
+                                <th>Ativo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Filtrados.Any())
+                            {
+                                <tr><td colspan="9" class="text-center text-muted py-3">Nenhuma transportadora encontrada.</td></tr>
+                            }
+                            @foreach (var t in Filtrados)
+                            {
+                                <tr class="@(CodSelecionado == t.CodTransportador ? "table-primary" : "") @(t.Ativo ? "" : "text-muted")">
+                                    <td>@t.CodTransportador</td>
+                                    <td>@t.Nome</td>
+                                    <td>@t.CPF</td>
+                                    <td>@t.CNPJ</td>
+                                    <td>@t.Email</td>
+                                    <td>@t.Telefone</td>
+                                    <td>@t.oCidade?.Cidade</td>
+                                    <td>@(t.Ativo ? "Sim" : "Não")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@(!t.Ativo)" @onclick="() => Selecionar(t)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ModalCidades @bind-Aberto="modalCidadesAberto" ZIndex="@(ZIndex + 10)" CodSelecionado="@cidadeNova?.CodCidade" OnSelecionar="SelecionarCidade" />
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback<bool> AbertoChanged { get; set; }
+    [Parameter] public int ZIndex { get; set; } = 1060;
+    [Parameter] public int? CodSelecionado { get; set; }
+    [Parameter] public EventCallback<Transportadores> OnSelecionar { get; set; }
+
+    private List<Transportadores> lista = new();
+    private bool estavaAberto;
+    private bool cadastroAberto;
+    private bool modalCidadesAberto;
+    private string termo = string.Empty;
+    private Transportadores novo = new();
+    private Cidades? cidadeNova;
+    private string? erro;
+
+    private IEnumerable<Transportadores> Filtrados
+    {
+        get
+        {
+            var ordenados = lista.OrderBy(t => t.Nome);
+            if (string.IsNullOrWhiteSpace(termo)) return ordenados;
+
+            var t = termo.Trim().ToUpper();
+            var digitos = Validacoes.SomenteDigitos(t);
+            return ordenados.Where(x =>
+                x.CodTransportador.ToString() == t ||
+                x.Nome.ToUpper().Contains(t) ||
+                (digitos.Length > 0 && ((x.CPF ?? "").Contains(digitos) || (x.CNPJ ?? "").Contains(digitos))));
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Aberto && !estavaAberto)
+        {
+            termo = string.Empty;
+            cadastroAberto = false;
+            modalCidadesAberto = false;
+            erro = null;
+            novo = new Transportadores();
+            cidadeNova = null;
+            lista = await transportadoresService.GetTransportadoresAsync();
+        }
+        estavaAberto = Aberto;
+    }
+
+    private void SelecionarCidade(Cidades cidade)
+    {
+        cidadeNova = cidade;
+        novo.CodCidade = cidade.CodCidade;
+    }
+
+    private async Task Fechar()
+    {
+        estavaAberto = false;
+        modalCidadesAberto = false;
+        await AbertoChanged.InvokeAsync(false);
+    }
+
+    private async Task Selecionar(Transportadores transportador)
+    {
+        if (!transportador.Ativo) return;
+        await OnSelecionar.InvokeAsync(transportador);
+        await Fechar();
+    }
+
+    private async Task Salvar()
+    {
+        erro = null;
+        try
+        {
+            await transportadoresService.AddTransportadorAsync(novo);
+            lista = await transportadoresService.GetTransportadoresAsync();
+            var criada = lista.FirstOrDefault(t => t.CodTransportador == novo.CodTransportador);
+            cadastroAberto = false;
+            if (criada != null && criada.Ativo) await Selecionar(criada);
+            novo = new Transportadores();
+            cidadeNova = null;
+        }
+        catch (Exception ex)
+        {
+            erro = ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+}

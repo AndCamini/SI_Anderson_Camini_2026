@@ -1,0 +1,165 @@
+﻿@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject PaisesService paisesService
+
+@if (Aberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:@ZIndex">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-flag me-2"></i>Países</h5>
+                    <button type="button" class="btn-close" @onclick="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, país, sigla ou moeda"
+                               @bind="termo" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroAberto = !cadastroAberto; erro = null; }">
+                            + Novo país
+                        </button>
+                    </div>
+
+                    @if (cadastroAberto)
+                    {
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Novo país</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erro))
+                                {
+                                    <div class="alert alert-danger py-1">@erro</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-md-5">
+                                        <label class="form-label">País</label>
+                                        <InputText @bind-Value="novo.Pais" class="form-control form-control-sm" maxlength="25" />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">Sigla</label>
+                                        <InputText @bind-Value="novo.Sigla" class="form-control form-control-sm" maxlength="3" placeholder="BR" />
+                                    </div>
+                                    <div class="col-4 col-md-2">
+                                        <label class="form-label">DDI</label>
+                                        <InputText @bind-Value="novo.DDI" class="form-control form-control-sm" maxlength="5" placeholder="55" />
+                                    </div>
+                                    <div class="col-4 col-md-3">
+                                        <label class="form-label">Moeda</label>
+                                        <InputText @bind-Value="novo.Moeda" class="form-control form-control-sm" maxlength="25" placeholder="Real" />
+                                    </div>
+                                </div>
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="Salvar">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>País</th>
+                                <th>Sigla</th>
+                                <th>DDI</th>
+                                <th>Moeda</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Filtrados.Any())
+                            {
+                                <tr><td colspan="6" class="text-center text-muted py-3">Nenhum país encontrado.</td></tr>
+                            }
+                            @foreach (var p in Filtrados)
+                            {
+                                <tr class="@(CodSelecionado == p.CodPais ? "table-primary" : "")">
+                                    <td>@p.CodPais</td>
+                                    <td>@p.Pais</td>
+                                    <td>@p.Sigla</td>
+                                    <td>@p.DDI</td>
+                                    <td>@p.Moeda</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" @onclick="() => Selecionar(p)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback<bool> AbertoChanged { get; set; }
+    [Parameter] public int ZIndex { get; set; } = 1060;
+    [Parameter] public int? CodSelecionado { get; set; }
+    [Parameter] public EventCallback<Paises> OnSelecionar { get; set; }
+
+    private List<Paises> lista = new();
+    private bool estavaAberto;
+    private bool cadastroAberto;
+    private string termo = string.Empty;
+    private Paises novo = new();
+    private string? erro;
+
+    private IEnumerable<Paises> Filtrados
+    {
+        get
+        {
+            var ordenados = lista.OrderBy(p => p.Pais);
+            if (string.IsNullOrWhiteSpace(termo)) return ordenados;
+
+            var t = termo.Trim().ToUpper();
+            return ordenados.Where(p =>
+                p.CodPais.ToString() == t ||
+                (p.Pais ?? "").ToUpper().Contains(t) ||
+                (p.Sigla ?? "").ToUpper() == t ||
+                (p.Moeda ?? "").ToUpper().Contains(t));
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Aberto && !estavaAberto)
+        {
+            termo = string.Empty;
+            cadastroAberto = false;
+            erro = null;
+            novo = new Paises();
+            lista = await paisesService.GetPaisesAsync();
+        }
+        estavaAberto = Aberto;
+    }
+
+    private async Task Fechar()
+    {
+        estavaAberto = false;
+        await AbertoChanged.InvokeAsync(false);
+    }
+
+    private async Task Selecionar(Paises pais)
+    {
+        await OnSelecionar.InvokeAsync(pais);
+        await Fechar();
+    }
+
+    private async Task Salvar()
+    {
+        erro = null;
+        try
+        {
+            await paisesService.AddPaisAsync(novo);
+            lista = await paisesService.GetPaisesAsync();
+            var criado = lista.FirstOrDefault(p => p.CodPais == novo.CodPais);
+            if (criado != null) await Selecionar(criado);
+        }
+        catch (Exception ex)
+        {
+            erro = ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+}

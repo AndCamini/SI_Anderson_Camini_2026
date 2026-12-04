@@ -1,0 +1,265 @@
+﻿@using ProjetoSalaoDeBeleza.Models
+@using ProjetoSalaoDeBeleza.Services
+@inject CondicaoPagamentoService condicaoPagamentoService
+
+@if (Aberto)
+{
+    <div class="modal fade show d-block" tabindex="-1" style="background:rgba(0,0,0,0.5); z-index:@ZIndex">
+        <div class="modal-dialog modal-xl modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow">
+                <div class="modal-header">
+                    <h5 class="modal-title"><i class="bi bi-credit-card me-2"></i>Condições de pagamento</h5>
+                    <button type="button" class="btn-close" @onclick="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="d-flex gap-2 mb-3">
+                        <input class="form-control" placeholder="Buscar por código, descrição ou forma padrão"
+                               @bind="termo" @bind:event="oninput" />
+                        <button type="button" class="btn btn-outline-secondary text-nowrap"
+                                @onclick="() => { cadastroAberto = !cadastroAberto; erro = null; }">
+                            + Nova condição
+                        </button>
+                    </div>
+
+                    @if (cadastroAberto)
+                    {
+                        var totalPercentual = novo.Parcelas.Sum(p => p.Percentual);
+                        <div class="card border-primary mb-3">
+                            <div class="card-header bg-primary text-white">Nova condição de pagamento</div>
+                            <div class="card-body">
+                                @if (!string.IsNullOrEmpty(erro))
+                                {
+                                    <div class="alert alert-danger py-1">@erro</div>
+                                }
+                                <div class="row g-2">
+                                    <div class="col-12">
+                                        <div class="form-check form-switch">
+                                            <InputCheckbox @bind-Value="novo.Ativo" class="form-check-input" role="switch" id="ativoNovaCondicao" />
+                                            <label class="form-check-label" for="ativoNovaCondicao">@(novo.Ativo ? "Ativo" : "Inativo")</label>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-7">
+                                        <label class="form-label">Descrição</label>
+                                        <InputText @bind-Value="novo.Descricao" class="form-control form-control-sm" maxlength="50" />
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label">Forma de pagamento padrão</label>
+                                        <div class="input-group input-group-sm">
+                                            <input class="form-control" readonly placeholder="Selecionar forma..."
+                                                   value="@(formaNova == null ? "" : $"{formaNova.CodFormaPagamento} - {formaNova.FormaPagamento}")" />
+                                            <button type="button" class="btn btn-outline-secondary" @onclick="() => modalFormasAberto = true">
+                                                <i class="bi bi-search"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="col-6 col-md">
+                                        <label class="form-label">Nº parcelas</label>
+                                        <input type="number" class="form-control form-control-sm text-end" @bind="novo.NumeroParcelas" />
+                                    </div>
+                                    <div class="col-6 col-md">
+                                        <label class="form-label">1ª parcela (dias)</label>
+                                        <input type="number" class="form-control form-control-sm text-end" @bind="novo.PrimeiraParcela" />
+                                    </div>
+                                    <div class="col-4 col-md">
+                                        <label class="form-label">Juros %</label>
+                                        <input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="novo.Juros" />
+                                    </div>
+                                    <div class="col-4 col-md">
+                                        <label class="form-label">Multa %</label>
+                                        <input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="novo.Multa" />
+                                    </div>
+                                    <div class="col-4 col-md">
+                                        <label class="form-label">Desconto %</label>
+                                        <input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="novo.Desconto" />
+                                    </div>
+                                </div>
+                                <div class="d-flex justify-content-between align-items-center mt-3 mb-2">
+                                    <span class="fw-semibold small">Parcelas</span>
+                                    <button type="button" class="btn btn-outline-secondary btn-sm" @onclick="AdicionarParcela">
+                                        + Adicionar parcela
+                                    </button>
+                                </div>
+                                @if (novo.Parcelas.Any())
+                                {
+                                    <table class="table table-sm mb-1">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Nº</th>
+                                                <th class="text-end">Dias</th>
+                                                <th class="text-end">% Parcela</th>
+                                                <th></th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @foreach (var p in novo.Parcelas)
+                                            {
+                                                <tr>
+                                                    <td>@p.Numero</td>
+                                                    <td><input type="number" class="form-control form-control-sm text-end" @bind="p.Dias" /></td>
+                                                    <td><input type="number" step="0.01" class="form-control form-control-sm text-end" @bind="p.Percentual" /></td>
+                                                    <td class="text-end">
+                                                        <button type="button" class="btn btn-link text-danger p-0" @onclick="() => RemoverParcela(p)">
+                                                            <i class="bi bi-trash"></i>
+                                                        </button>
+                                                    </td>
+                                                </tr>
+                                            }
+                                        </tbody>
+                                    </table>
+                                    <div class="text-end small @(totalPercentual == 100 ? "text-success" : "text-danger")">
+                                        Total: @totalPercentual.ToString("N2")%
+                                    </div>
+                                }
+                                <button type="button" class="btn btn-primary btn-sm mt-2" @onclick="Salvar">Salvar</button>
+                            </div>
+                        </div>
+                    }
+
+                    <table class="table table-sm table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Cód.</th>
+                                <th>Descrição</th>
+                                <th>Forma padrão</th>
+                                <th class="text-end">Parcelas</th>
+                                <th>Prazos (dias)</th>
+                                <th class="text-end">Juros %</th>
+                                <th class="text-end">Multa %</th>
+                                <th class="text-end">Desc. %</th>
+                                <th>Ativo</th>
+                                <th></th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @if (!Filtrados.Any())
+                            {
+                                <tr><td colspan="10" class="text-center text-muted py-3">Nenhuma condição encontrada.</td></tr>
+                            }
+                            @foreach (var c in Filtrados)
+                            {
+                                <tr class="@(CodSelecionado == c.CodCondicao ? "table-primary" : "") @(c.Ativo ? "" : "text-muted")">
+                                    <td>@c.CodCondicao</td>
+                                    <td>@c.Descricao</td>
+                                    <td>@c.oFormaPagamento?.FormaPagamento</td>
+                                    <td class="text-end">@c.NumeroParcelas</td>
+                                    <td>@string.Join(" / ", c.Parcelas.OrderBy(p => p.Numero).Select(p => p.Dias))</td>
+                                    <td class="text-end">@c.Juros.ToString("N2")</td>
+                                    <td class="text-end">@c.Multa.ToString("N2")</td>
+                                    <td class="text-end">@c.Desconto.ToString("N2")</td>
+                                    <td>@(c.Ativo ? "Sim" : "Não")</td>
+                                    <td class="text-end">
+                                        <button type="button" class="btn btn-primary btn-sm" disabled="@(!c.Ativo)" @onclick="() => Selecionar(c)">
+                                            Selecionar
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<ModalFormasPagamento @bind-Aberto="modalFormasAberto" ZIndex="@(ZIndex + 10)" CodSelecionado="@formaNova?.CodFormaPagamento" OnSelecionar="SelecionarForma" />
+
+@code {
+    [Parameter] public bool Aberto { get; set; }
+    [Parameter] public EventCallback<bool> AbertoChanged { get; set; }
+    [Parameter] public int ZIndex { get; set; } = 1060;
+    [Parameter] public int? CodSelecionado { get; set; }
+    [Parameter] public EventCallback<CondicaoPagamento> OnSelecionar { get; set; }
+
+    private List<CondicaoPagamento> lista = new();
+    private bool estavaAberto;
+    private bool cadastroAberto;
+    private bool modalFormasAberto;
+    private string termo = string.Empty;
+    private CondicaoPagamento novo = new();
+    private FormasPagamento? formaNova;
+    private string? erro;
+
+    private IEnumerable<CondicaoPagamento> Filtrados
+    {
+        get
+        {
+            var ordenados = lista.OrderBy(c => c.Descricao);
+            if (string.IsNullOrWhiteSpace(termo)) return ordenados;
+
+            var t = termo.Trim().ToUpper();
+            return ordenados.Where(c =>
+                c.CodCondicao.ToString() == t ||
+                c.Descricao.ToUpper().Contains(t) ||
+                (c.oFormaPagamento?.FormaPagamento ?? "").ToUpper().Contains(t));
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (Aberto && !estavaAberto)
+        {
+            termo = string.Empty;
+            cadastroAberto = false;
+            modalFormasAberto = false;
+            erro = null;
+            novo = new CondicaoPagamento();
+            formaNova = null;
+            lista = await condicaoPagamentoService.GetCondicoesPagamentoAsync();
+        }
+        estavaAberto = Aberto;
+    }
+
+    private void SelecionarForma(FormasPagamento forma)
+    {
+        formaNova = forma;
+        novo.CodFormaPagamento = forma.CodFormaPagamento;
+    }
+
+    private void AdicionarParcela()
+    {
+        novo.Parcelas.Add(new CondicaoPagamentoParcela { Numero = novo.Parcelas.Count + 1 });
+        novo.NumeroParcelas = novo.Parcelas.Count;
+    }
+
+    private void RemoverParcela(CondicaoPagamentoParcela parcela)
+    {
+        novo.Parcelas.Remove(parcela);
+        for (int i = 0; i < novo.Parcelas.Count; i++)
+            novo.Parcelas[i].Numero = i + 1;
+        novo.NumeroParcelas = novo.Parcelas.Count;
+    }
+
+    private async Task Fechar()
+    {
+        estavaAberto = false;
+        modalFormasAberto = false;
+        await AbertoChanged.InvokeAsync(false);
+    }
+
+    private async Task Selecionar(CondicaoPagamento condicao)
+    {
+        if (!condicao.Ativo) return;
+        await OnSelecionar.InvokeAsync(condicao);
+        await Fechar();
+    }
+
+    private async Task Salvar()
+    {
+        erro = null;
+        try
+        {
+            await condicaoPagamentoService.AddCondicaoAsync(novo);
+            lista = await condicaoPagamentoService.GetCondicoesPagamentoAsync();
+            var criada = lista.FirstOrDefault(c => c.CodCondicao == novo.CodCondicao);
+            cadastroAberto = false;
+            if (criada != null && criada.Ativo) await Selecionar(criada);
+            novo = new CondicaoPagamento();
+            formaNova = null;
+        }
+        catch (Exception ex)
+        {
+            erro = ex.InnerException?.Message ?? ex.Message;
+        }
+    }
+}
