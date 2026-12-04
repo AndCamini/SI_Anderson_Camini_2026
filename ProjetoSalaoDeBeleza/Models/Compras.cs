@@ -36,7 +36,7 @@ namespace ProjetoSalaoDeBeleza.Models
         public int? CodFormaPagamento { get; set; }
         public FormasPagamento? oFormaPagamento { get; set; }
 
-        [MaxLength(500)]
+        [MaxLength(200)]
         public string? Observacoes { get; set; }
 
         public DateTime DataCadastro { get; set; } = DateTime.UtcNow;

@@ -9,16 +9,16 @@ namespace ProjetoSalaoDeBeleza.Models
         public int CodVeiculo { get; set; }
 
         [Required(ErrorMessage = "Placa é obrigatória.")]
-        [MaxLength(8)]
+        [MaxLength(7)]
         public string Placa { get; set; } = string.Empty;
 
         public bool PlacaMercosul { get; set; } = false;
 
         [Required(ErrorMessage = "Modelo é obrigatório.")]
-        [MaxLength(100)]
+        [MaxLength(30)]
         public string Modelo { get; set; } = string.Empty;
 
-        [MaxLength(50)]
+        [MaxLength(20)]
         public string? Cor { get; set; }
 
         public int Ano { get; set; }

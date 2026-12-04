@@ -89,7 +89,7 @@
                             <div class="w-100 mt-0"></div>
                             <div class="col-12 col-md-7">
                                 <label class="form-label">Serviço <span class="text-danger">*</span></label>
-                                <InputText @bind-Value="servicoAtual.Servico" class="form-control" maxlength="100" placeholder="Ex.: Corte feminino, Escova, Coloração" />
+                                <InputText @bind-Value="servicoAtual.Servico" class="form-control" maxlength="60" placeholder="Ex.: Corte feminino, Escova, Coloração" />
                                 <ValidationMessage For="@(() => servicoAtual.Servico)" />
                             </div>
                             <div class="col-12 col-md-5">
@@ -120,7 +120,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Descrição</label>
-                                <InputTextArea @bind-Value="servicoAtual.Descricao" class="form-control" rows="2" maxlength="500"
+                                <InputTextArea @bind-Value="servicoAtual.Descricao" class="form-control" rows="2" maxlength="200"
                                                placeholder="Detalhes do serviço, produtos utilizados, cuidados..." />
                             </div>
                         </div>
@@ -187,7 +187,7 @@
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-8">
                                         <label class="form-label">Descrição</label>
-                                        <InputText @bind-Value="novoTipo.TipoServico" class="form-control form-control-sm" maxlength="50"
+                                        <InputText @bind-Value="novoTipo.TipoServico" class="form-control form-control-sm" maxlength="30"
                                                    placeholder="Ex.: Cabelo, Unhas, Estética, Barba" />
                                     </div>
                                     <div class="col-md-4">

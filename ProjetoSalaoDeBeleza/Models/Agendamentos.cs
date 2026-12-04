@@ -39,10 +39,10 @@ namespace ProjetoSalaoDeBeleza.Models
         [Column(TypeName = "decimal(18,2)")]
         public decimal Valor { get; set; }
 
-        [MaxLength(20)]
+        [MaxLength(13)]
         public StatusAgendamento Status { get; set; } = StatusAgendamento.Agendado;
 
-        [MaxLength(500, ErrorMessage = "Observações pode ter no máximo 500 caracteres.")]
+        [MaxLength(200, ErrorMessage = "Observações pode ter no máximo 200 caracteres.")]
         public string? Observacoes { get; set; }
 
         public DateTime DataCadastro { get; set; } = DateTime.UtcNow;

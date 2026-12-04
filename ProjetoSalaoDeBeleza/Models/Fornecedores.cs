@@ -9,10 +9,10 @@ namespace ProjetoSalaoDeBeleza.Models
         public int CodFornecedor { get; set; }
 
         [Required(ErrorMessage = "Razão Social é obrigatória.")]
-        [MaxLength(150)]
+        [MaxLength(100)]
         public string RazaoSocial { get; set; } = string.Empty;
 
-        [MaxLength(150)]
+        [MaxLength(60)]
         public string? NomeFantasia { get; set; }
 
         [Required(ErrorMessage = "CNPJ é obrigatório.")]
@@ -32,16 +32,16 @@ namespace ProjetoSalaoDeBeleza.Models
         [MaxLength(8)]
         public string? CEP { get; set; }
 
-        [MaxLength(150)]
+        [MaxLength(50)]
         public string? Rua { get; set; }
 
-        [MaxLength(10)]
+        [MaxLength(6)]
         public string? Numero { get; set; }
 
-        [MaxLength(100)]
+        [MaxLength(30)]
         public string? Complemento { get; set; }
 
-        [MaxLength(100)]
+        [MaxLength(30)]
         public string? Bairro { get; set; }
 
         public int CodCidade { get; set; }

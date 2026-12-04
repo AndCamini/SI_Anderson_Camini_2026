@@ -8,7 +8,7 @@ namespace ProjetoSalaoDeBeleza.Models
         public int CodCategoria { get; set; }
 
         [Required(ErrorMessage = "Nome é obrigatório.")]
-        [MaxLength(50, ErrorMessage = "Nome pode ter no máximo 50 caracteres.")]
+        [MaxLength(30, ErrorMessage = "Nome pode ter no máximo 30 caracteres.")]
         public string Categoria { get; set; } = string.Empty;
 
         public bool Ativo { get; set; } = true;

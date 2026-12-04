@@ -24,7 +24,7 @@ namespace ProjetoSalaoDeBeleza.Services
         {
             cargo.Cargo = cargo.Cargo?.Trim().ToUpper() ?? string.Empty;
             Validacoes.ValidarObrigatorio(cargo.Cargo, "Descrição do cargo é obrigatória.");
-            Validacoes.ValidarTamanho(cargo.Cargo, 50, "Descrição do cargo");
+            Validacoes.ValidarTamanho(cargo.Cargo, 30, "Descrição do cargo");
 
             using var db = _conexao.Abrir();
 
@@ -46,7 +46,7 @@ namespace ProjetoSalaoDeBeleza.Services
         {
             cargo.Cargo = cargo.Cargo?.Trim().ToUpper() ?? string.Empty;
             Validacoes.ValidarObrigatorio(cargo.Cargo, "Descrição do cargo é obrigatória.");
-            Validacoes.ValidarTamanho(cargo.Cargo, 50, "Descrição do cargo");
+            Validacoes.ValidarTamanho(cargo.Cargo, 30, "Descrição do cargo");
 
             using var db = _conexao.Abrir();
 

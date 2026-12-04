@@ -9,7 +9,7 @@ namespace ProjetoSalaoDeBeleza.Models
         [Key]
         [MaxLength(5)]
         public int CodCidade { get; set; }
-        [MaxLength(85)]
+        [MaxLength(50)]
         public string Cidade { get; set; }
         public int? DDD { get; set; }
         public int CodEstado { get; set; }

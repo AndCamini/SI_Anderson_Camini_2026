@@ -8,7 +8,7 @@
         {
             [Key]
             public int CodPessoa { get; set; }
-            [MaxLength(100)]
+            [MaxLength(60)]
             public string Nome { get; set; }
             [MaxLength(14)]
             public string CPF { get; set; }
@@ -22,19 +22,19 @@
             [MaxLength(8)]
             public string? CEP { get; set; }
 
-            [MaxLength(35)]
+            [MaxLength(50)]
             public string? Logradouro { get; set; }
 
-            [MaxLength(10)]
+            [MaxLength(6)]
             public string? Numero { get; set; }
 
-            [MaxLength(100)]
+            [MaxLength(30)]
             public string? Complemento { get; set; }
 
             public DateTime? DataUltimaAlteracao { get; set; }
             public string? UsuarioUltimaAlteracao { get; set; }
 
-            [MaxLength(20)]
+            [MaxLength(30)]
             public string? Bairro { get; set; }
             public DateTime DataCadastro { get; set; } = DateTime.UtcNow;
             public bool Ativo { get; set; } = true;

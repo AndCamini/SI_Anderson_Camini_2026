@@ -398,7 +398,7 @@
                     <div class="card border-0 shadow-sm">
                         <div class="card-body">
                             <label class="form-label">Observações</label>
-                            <InputTextArea @bind-Value="compraAtual.Observacoes" class="form-control" rows="2"
+                            <InputTextArea @bind-Value="compraAtual.Observacoes" maxlength="200" class="form-control" rows="2"
                                            placeholder="Anotações sobre a compra" />
                         </div>
                     </div>
@@ -449,11 +449,11 @@
                                 <div class="row g-2">
                                     <div class="col-md-5">
                                         <label class="form-label">Nome</label>
-                                        <InputText @bind-Value="novoProduto.Produto" class="form-control form-control-sm" />
+                                        <InputText @bind-Value="novoProduto.Produto" maxlength="60" class="form-control form-control-sm" />
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label">Referência</label>
-                                        <InputText @bind-Value="novoProduto.Referencia" class="form-control form-control-sm" maxlength="30" />
+                                        <InputText @bind-Value="novoProduto.Referencia" class="form-control form-control-sm" maxlength="20" />
                                     </div>
                                     <div class="col-md-4">
                                         <label class="form-label">Código de barras</label>
@@ -471,7 +471,7 @@
                                     </div>
                                     <div class="col-md-2">
                                         <label class="form-label">Unidade</label>
-                                        <InputText @bind-Value="novoProduto.UnidadeMedida" class="form-control form-control-sm" maxlength="10" />
+                                        <InputText @bind-Value="novoProduto.UnidadeMedida" class="form-control form-control-sm" maxlength="3" />
                                     </div>
                                     <div class="col-md-3">
                                         <label class="form-label">Preço de venda</label>
@@ -483,7 +483,7 @@
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label">Descrição</label>
-                                        <InputTextArea @bind-Value="novoProduto.Descricao" class="form-control form-control-sm" rows="2" maxlength="500" />
+                                        <InputTextArea @bind-Value="novoProduto.Descricao" class="form-control form-control-sm" rows="2" maxlength="200" />
                                     </div>
                                 </div>
                             </div>
@@ -606,7 +606,7 @@
                                 <div class="row g-2">
                                     <div class="col-md-6">
                                         <label class="form-label">Descrição</label>
-                                        <InputText @bind-Value="novaCondicao.Descricao" class="form-control form-control-sm" />
+                                        <InputText @bind-Value="novaCondicao.Descricao" maxlength="40" class="form-control form-control-sm" />
                                     </div>
                                     <div class="col-md-6">
                                         <label class="form-label">Forma de pagamento padrão</label>
@@ -758,11 +758,11 @@
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">Razão social <span class="text-danger">*</span></label>
-                                        <InputText @bind-Value="novoFornecedor.RazaoSocial" class="form-control form-control-sm" placeholder="Digite a razão social" />
+                                        <InputText @bind-Value="novoFornecedor.RazaoSocial" maxlength="100" class="form-control form-control-sm" placeholder="Digite a razão social" />
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">Nome fantasia</label>
-                                        <InputText @bind-Value="novoFornecedor.NomeFantasia" class="form-control form-control-sm" placeholder="Nome fantasia" />
+                                        <InputText @bind-Value="novoFornecedor.NomeFantasia" maxlength="60" class="form-control form-control-sm" placeholder="Nome fantasia" />
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">CNPJ <span class="text-danger">*</span></label>
@@ -778,19 +778,19 @@
                                     </div>
                                     <div class="col-8 col-md-8">
                                         <label class="form-label">Logradouro</label>
-                                        <InputText @bind-Value="novoFornecedor.Rua" class="form-control form-control-sm" placeholder="Rua, avenida, alameda..." />
+                                        <InputText @bind-Value="novoFornecedor.Rua" maxlength="50" class="form-control form-control-sm" placeholder="Rua, avenida, alameda..." />
                                     </div>
                                     <div class="col-12 col-md-2">
                                         <label class="form-label">Número</label>
-                                        <InputText @bind-Value="novoFornecedor.Numero" class="form-control form-control-sm" maxlength="10" placeholder="Nº" />
+                                        <InputText @bind-Value="novoFornecedor.Numero" class="form-control form-control-sm" maxlength="6" placeholder="Nº" />
                                     </div>
                                     <div class="col-12 col-md-4">
                                         <label class="form-label">Bairro</label>
-                                        <InputText @bind-Value="novoFornecedor.Bairro" class="form-control form-control-sm" placeholder="Bairro" />
+                                        <InputText @bind-Value="novoFornecedor.Bairro" maxlength="30" class="form-control form-control-sm" placeholder="Bairro" />
                                     </div>
                                     <div class="col-12 col-md-4">
                                         <label class="form-label">Complemento</label>
-                                        <InputText @bind-Value="novoFornecedor.Complemento" class="form-control form-control-sm" placeholder="Apto, bloco, sala..." />
+                                        <InputText @bind-Value="novoFornecedor.Complemento" maxlength="30" class="form-control form-control-sm" placeholder="Apto, bloco, sala..." />
                                     </div>
                                     <div class="col-12 col-md-4">
                                         <label class="form-label">Cidade <span class="text-danger">*</span></label>
@@ -820,7 +820,7 @@
                                     <div class="w-100 mt-0"></div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">E-mail</label>
-                                        <InputText @bind-Value="novoFornecedor.Email" class="form-control form-control-sm" placeholder="email@exemplo.com" />
+                                        <InputText @bind-Value="novoFornecedor.Email" maxlength="50" class="form-control form-control-sm" placeholder="email@exemplo.com" />
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">Telefone</label>
@@ -914,7 +914,7 @@
                                     </div>
                                     <div class="col-12">
                                         <label class="form-label">Transportadora <span class="text-danger">*</span></label>
-                                        <InputText @bind-Value="novoTransportador.Nome" class="form-control form-control-sm" placeholder="Digite o nome ou razão social" />
+                                        <InputText @bind-Value="novoTransportador.Nome" maxlength="100" class="form-control form-control-sm" placeholder="Digite o nome ou razão social" />
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">CPF <small class="text-muted">(pessoa física)</small></label>
@@ -930,19 +930,19 @@
                                     </div>
                                     <div class="col-8 col-md-8">
                                         <label class="form-label">Logradouro</label>
-                                        <InputText @bind-Value="novoTransportador.Rua" class="form-control form-control-sm" placeholder="Rua, avenida, alameda..." />
+                                        <InputText @bind-Value="novoTransportador.Rua" maxlength="50" class="form-control form-control-sm" placeholder="Rua, avenida, alameda..." />
                                     </div>
                                     <div class="col-12 col-md-2">
                                         <label class="form-label">Número</label>
-                                        <InputText @bind-Value="novoTransportador.Numero" class="form-control form-control-sm" maxlength="10" placeholder="Nº" />
+                                        <InputText @bind-Value="novoTransportador.Numero" class="form-control form-control-sm" maxlength="6" placeholder="Nº" />
                                     </div>
                                     <div class="col-12 col-md-4">
                                         <label class="form-label">Bairro</label>
-                                        <InputText @bind-Value="novoTransportador.Bairro" class="form-control form-control-sm" placeholder="Bairro" />
+                                        <InputText @bind-Value="novoTransportador.Bairro" maxlength="30" class="form-control form-control-sm" placeholder="Bairro" />
                                     </div>
                                     <div class="col-12 col-md-4">
                                         <label class="form-label">Complemento</label>
-                                        <InputText @bind-Value="novoTransportador.Complemento" class="form-control form-control-sm" placeholder="Apto, bloco, sala..." />
+                                        <InputText @bind-Value="novoTransportador.Complemento" maxlength="30" class="form-control form-control-sm" placeholder="Apto, bloco, sala..." />
                                     </div>
                                     <div class="col-12 col-md-4">
                                         <label class="form-label">Cidade <span class="text-danger">*</span></label>
@@ -955,7 +955,7 @@
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">E-mail</label>
-                                        <InputText @bind-Value="novoTransportador.Email" class="form-control form-control-sm" placeholder="email@exemplo.com" />
+                                        <InputText @bind-Value="novoTransportador.Email" maxlength="50" class="form-control form-control-sm" placeholder="email@exemplo.com" />
                                     </div>
                                     <div class="col-12 col-md-6">
                                         <label class="form-label">Telefone</label>
@@ -1041,7 +1041,7 @@
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-8">
                                         <label class="form-label">Descrição</label>
-                                        <InputText @bind-Value="novaForma.FormaPagamento" class="form-control form-control-sm" />
+                                        <InputText @bind-Value="novaForma.FormaPagamento" maxlength="30" class="form-control form-control-sm" />
                                     </div>
                                     <div class="col-md-4">
                                         <button type="button" class="btn btn-primary btn-sm w-100" @onclick="SalvarNovaForma">Salvar</button>

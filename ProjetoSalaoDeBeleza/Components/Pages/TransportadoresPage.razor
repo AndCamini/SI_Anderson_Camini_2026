@@ -87,7 +87,7 @@
                             </div>
                             <div class="col-12">
                                 <label class="form-label">Transportadora <span class="text-danger">*</span></label>
-                                <InputText @bind-Value="transportadorAtual.Nome" class="form-control" placeholder="Digite o nome ou razão social" />
+                                <InputText @bind-Value="transportadorAtual.Nome" maxlength="100" class="form-control" placeholder="Digite o nome ou razão social" />
                                 <ValidationMessage For="@(() => transportadorAtual.Nome)" />
                             </div>
                             <div class="col-12 col-md-6">
@@ -104,19 +104,19 @@
                             </div>
                             <div class="col-8 col-md-8">
                                 <label class="form-label">Logradouro</label>
-                                <InputText @bind-Value="transportadorAtual.Rua" class="form-control" placeholder="Rua, avenida, alameda..." />
+                                <InputText @bind-Value="transportadorAtual.Rua" maxlength="50" class="form-control" placeholder="Rua, avenida, alameda..." />
                             </div>
                             <div class="col-12 col-md-2">
                                 <label class="form-label">Número</label>
-                                <InputText @bind-Value="transportadorAtual.Numero" class="form-control" maxlength="10" placeholder="Nº" />
+                                <InputText @bind-Value="transportadorAtual.Numero" class="form-control" maxlength="6" placeholder="Nº" />
                             </div>
                             <div class="col-12 col-md-4">
                                 <label class="form-label">Bairro</label>
-                                <InputText @bind-Value="transportadorAtual.Bairro" class="form-control" placeholder="Bairro" />
+                                <InputText @bind-Value="transportadorAtual.Bairro" maxlength="30" class="form-control" placeholder="Bairro" />
                             </div>
                             <div class="col-12 col-md-4">
                                 <label class="form-label">Complemento</label>
-                                <InputText @bind-Value="transportadorAtual.Complemento" class="form-control" placeholder="Apto, bloco, sala..." />
+                                <InputText @bind-Value="transportadorAtual.Complemento" maxlength="30" class="form-control" placeholder="Apto, bloco, sala..." />
                             </div>
                             <div class="col-12 col-md-4">
                                 <label class="form-label">Cidade <span class="text-danger">*</span></label>
@@ -129,7 +129,7 @@
                             </div>
                             <div class="col-12 col-md-6">
                                 <label class="form-label">E-mail</label>
-                                <InputText @bind-Value="transportadorAtual.Email" class="form-control" placeholder="email@exemplo.com" />
+                                <InputText @bind-Value="transportadorAtual.Email" maxlength="50" class="form-control" placeholder="email@exemplo.com" />
                             </div>
                             <div class="col-12 col-md-6">
                                 <label class="form-label">Telefone</label>

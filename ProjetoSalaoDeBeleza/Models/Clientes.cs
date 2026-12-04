@@ -10,7 +10,7 @@ namespace ProjetoSalaoDeBeleza.Models
         [Column(TypeName = "decimal(10,2)")]
         public decimal TotalGasto { get; set; } = 0;
 
-        [MaxLength(500)]
+        [MaxLength(200)]
         public string? Observacoes { get; set; }
 
         public DateTime? UltimaVisita { get; set; }

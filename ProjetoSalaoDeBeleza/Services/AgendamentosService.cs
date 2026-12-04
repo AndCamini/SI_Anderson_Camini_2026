@@ -174,7 +174,7 @@ namespace ProjetoSalaoDeBeleza.Services
                 throw new Exception("Valor não pode ser negativo.");
 
             agendamento.Observacoes = Validacoes.Limpar(agendamento.Observacoes);
-            Validacoes.ValidarTamanho(agendamento.Observacoes, 500, "Observações");
+            Validacoes.ValidarTamanho(agendamento.Observacoes, 200, "Observações");
         }
 
         private static async Task ValidarConflitos(IDbConnection db, Agendamentos agendamento)

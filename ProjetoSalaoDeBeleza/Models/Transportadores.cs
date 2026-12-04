@@ -9,10 +9,10 @@ namespace ProjetoSalaoDeBeleza.Models
         public int CodTransportador { get; set; }
 
         [Required(ErrorMessage = "Nome é obrigatório.")]
-        [MaxLength(150)]
+        [MaxLength(100)]
         public string Nome { get; set; } = string.Empty;
 
-        [MaxLength(14)]
+        [MaxLength(11)]
         public string? CPF { get; set; }
 
         [MaxLength(14)]
@@ -27,16 +27,16 @@ namespace ProjetoSalaoDeBeleza.Models
         [MaxLength(8)]
         public string? CEP { get; set; }
 
-        [MaxLength(150)]
+        [MaxLength(50)]
         public string? Rua { get; set; }
 
-        [MaxLength(10)]
+        [MaxLength(6)]
         public string? Numero { get; set; }
 
-        [MaxLength(100)]
+        [MaxLength(30)]
         public string? Complemento { get; set; }
 
-        [MaxLength(100)]
+        [MaxLength(30)]
         public string? Bairro { get; set; }
 
         public int CodCidade { get; set; }

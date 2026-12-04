@@ -166,7 +166,7 @@ namespace ProjetoSalaoDeBeleza.Services
         public static void ValidarPessoa(Pessoas pessoa, bool documentoObrigatorio)
         {
             ValidarObrigatorio(pessoa.Nome, "Nome é obrigatório.");
-            ValidarTamanho(pessoa.Nome, 100, "Nome");
+            ValidarTamanho(pessoa.Nome, 60, "Nome");
 
             var documento = pessoa.PessoaJuridica ? "CNPJ" : "CPF";
             if (string.IsNullOrWhiteSpace(pessoa.CPF))
@@ -185,10 +185,10 @@ namespace ProjetoSalaoDeBeleza.Services
             ValidarTelefoneOpcional(pessoa.Telefone);
             pessoa.CEP = NormalizarCep(pessoa.CEP);
 
-            ValidarTamanho(pessoa.Logradouro, 35, "Logradouro");
-            ValidarTamanho(pessoa.Numero, 10, "Número");
-            ValidarTamanho(pessoa.Complemento, 100, "Complemento");
-            ValidarTamanho(pessoa.Bairro, 20, "Bairro");
+            ValidarTamanho(pessoa.Logradouro, 50, "Logradouro");
+            ValidarTamanho(pessoa.Numero, 6, "Número");
+            ValidarTamanho(pessoa.Complemento, 30, "Complemento");
+            ValidarTamanho(pessoa.Bairro, 30, "Bairro");
 
             if (pessoa.DataNascimento != default)
             {

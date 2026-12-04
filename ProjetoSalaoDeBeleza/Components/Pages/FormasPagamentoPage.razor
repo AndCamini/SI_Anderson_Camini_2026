@@ -68,7 +68,7 @@
                         }
                         <div class="mb-3">
                             <label class="form-label">Descrição</label>
-                            <InputText @bind-Value="formaAtual.FormaPagamento" class="form-control" />
+                            <InputText @bind-Value="formaAtual.FormaPagamento" maxlength="30" class="form-control" />
                             <ValidationMessage For="@(() => formaAtual.FormaPagamento)" />
                         </div>
                         <div class="mb-3 form-check">

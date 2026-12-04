@@ -111,12 +111,12 @@
                         <div class="row">
                             <div class="col-md-6 mb-3">
                                 <label class="form-label">Modelo</label>
-                                <InputText @bind-Value="veiculoAtual.Modelo" class="form-control" />
+                                <InputText @bind-Value="veiculoAtual.Modelo" maxlength="30" class="form-control" />
                                 <ValidationMessage For="@(() => veiculoAtual.Modelo)" />
                             </div>
                             <div class="col-md-3 mb-3">
                                 <label class="form-label">Cor</label>
-                                <InputText @bind-Value="veiculoAtual.Cor" class="form-control" maxlength="50" />
+                                <InputText @bind-Value="veiculoAtual.Cor" class="form-control" maxlength="20" />
                             </div>
                             <div class="col-md-3 mb-3">
                                 <label class="form-label">Ano</label>
@@ -220,7 +220,7 @@
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-8">
                                         <label class="form-label">Nome da marca</label>
-                                        <InputText @bind-Value="novaMarca.MarcaVeiculo" class="form-control form-control-sm" />
+                                        <InputText @bind-Value="novaMarca.MarcaVeiculo" maxlength="30" class="form-control form-control-sm" />
                                     </div>
                                     <div class="col-md-4">
                                         <button type="button" class="btn btn-primary btn-sm w-100" @onclick="SalvarNovaMarca">Salvar</button>
@@ -296,7 +296,7 @@
                                 <div class="row g-2 align-items-end">
                                     <div class="col-md-8">
                                         <label class="form-label">Descrição do tipo</label>
-                                        <InputText @bind-Value="novoTipo.Tipo" class="form-control form-control-sm" />
+                                        <InputText @bind-Value="novoTipo.Tipo" maxlength="30" class="form-control form-control-sm" />
                                     </div>
                                     <div class="col-md-4">
                                         <button type="button" class="btn btn-primary btn-sm w-100" @onclick="SalvarNovoTipo">Salvar</button>

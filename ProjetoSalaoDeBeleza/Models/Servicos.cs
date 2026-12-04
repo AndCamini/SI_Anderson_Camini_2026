@@ -9,10 +9,10 @@ namespace ProjetoSalaoDeBeleza.Models
         public int CodServico { get; set; }
 
         [Required(ErrorMessage = "Nome é obrigatório.")]
-        [MaxLength(100, ErrorMessage = "Nome pode ter no máximo 100 caracteres.")]
+        [MaxLength(60, ErrorMessage = "Nome pode ter no máximo 60 caracteres.")]
         public string Servico { get; set; } = string.Empty;
 
-        [MaxLength(500, ErrorMessage = "Descrição pode ter no máximo 500 caracteres.")]
+        [MaxLength(200, ErrorMessage = "Descrição pode ter no máximo 200 caracteres.")]
         public string? Descricao { get; set; }
 
         public int CodTipoServico { get; set; }

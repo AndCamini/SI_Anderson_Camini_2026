@@ -8,7 +8,7 @@ namespace ProjetoSalaoDeBeleza.Models
         public int CodTipo { get; set; }
 
         [Required(ErrorMessage = "Descrição é obrigatória.")]
-        [MaxLength(50)]
+        [MaxLength(30)]
         public string Tipo { get; set; } = string.Empty;
 
         public bool Ativo { get; set; } = true;

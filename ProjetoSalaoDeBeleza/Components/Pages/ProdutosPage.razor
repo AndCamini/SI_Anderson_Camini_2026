@@ -81,12 +81,12 @@
                         }
                         <div class="mb-3">
                             <label class="form-label">Produto</label>
-                            <InputText @bind-Value="produtoAtual.Produto" class="form-control" />
+                            <InputText @bind-Value="produtoAtual.Produto" maxlength="60" class="form-control" />
                             <ValidationMessage For="@(() => produtoAtual.Produto)" />
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Descrição</label>
-                            <InputTextArea @bind-Value="produtoAtual.Descricao" class="form-control" rows="3" />
+                            <InputTextArea @bind-Value="produtoAtual.Descricao" maxlength="200" class="form-control" rows="3" />
                         </div>
                         <div class="mb-3">
                             <label class="form-label">Categoria</label>
@@ -138,7 +138,7 @@
                             </div>
                             <div class="col-md-4 mb-3">
                                 <label class="form-label">Unidade de Medida</label>
-                                <InputText @bind-Value="produtoAtual.UnidadeMedida" class="form-control" maxlength="10" />
+                                <InputText @bind-Value="produtoAtual.UnidadeMedida" class="form-control" maxlength="3" />
                                 <ValidationMessage For="@(() => produtoAtual.UnidadeMedida)" />
                             </div>
                         </div>

@@ -105,8 +105,8 @@ namespace ProjetoSalaoDeBeleza.Services
         private static void Validar(Servicos servico)
         {
             Validacoes.ValidarObrigatorio(servico.Servico, "Nome do serviço é obrigatório.");
-            Validacoes.ValidarTamanho(servico.Servico, 100, "Nome do serviço");
-            Validacoes.ValidarTamanho(servico.Descricao, 500, "Descrição");
+            Validacoes.ValidarTamanho(servico.Servico, 60, "Nome do serviço");
+            Validacoes.ValidarTamanho(servico.Descricao, 200, "Descrição");
 
             if (servico.CodTipoServico == 0)
                 throw new Exception("Selecione o tipo de serviço.");

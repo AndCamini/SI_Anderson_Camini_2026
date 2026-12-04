@@ -9,7 +9,7 @@ namespace ProjetoSalaoDeBeleza.Models
         public int CodCondicao { get; set; }
 
         [Required(ErrorMessage = "Descrição é obrigatória.")]
-        [MaxLength(50, ErrorMessage = "Descrição pode ter no máximo 50 caracteres.")]
+        [MaxLength(40, ErrorMessage = "Descrição pode ter no máximo 40 caracteres.")]
         public string Descricao { get; set; } = string.Empty;
 
         [Range(1, 360, ErrorMessage = "Número de parcelas deve ser entre 1 e 360.")]
